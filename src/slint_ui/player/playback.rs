@@ -177,6 +177,7 @@ pub fn tick(a: &mut SlintApp) {
         }
         return;
     }
+    s.keep_awake(core.state().paused);
     scrobble::tick(worker, s, core.state().paused);
     track_memory::tick(db, writer, core, s);
     let due_save = !s.is_live() && s.last_save.elapsed() >= SAVE_EVERY;

@@ -46,6 +46,8 @@ pub struct Session {
     pub startup_ms: Option<i64>,
     pub quality_saved: bool,
     pub scrobble: Scrobble,
+    /// Held while playing so the display and system stay awake; dropped on pause or stop.
+    pub awake: Option<keepawake::KeepAwake>,
 }
 
 impl Session {
@@ -66,6 +68,22 @@ impl Session {
             startup_ms: None,
             quality_saved: false,
             scrobble: Scrobble::default(),
+            awake: None,
+        }
+    }
+
+    pub fn keep_awake(&mut self, paused: bool) {
+        if paused {
+            self.awake = None;
+        } else if self.awake.is_none() {
+            // best effort: a failed inhibit only means the machine may sleep
+            self.awake = keepawake::Builder::default()
+                .display(true)
+                .idle(true)
+                .app_name("Parabole")
+                .reason("Playing video")
+                .create()
+                .ok();
         }
     }
 
