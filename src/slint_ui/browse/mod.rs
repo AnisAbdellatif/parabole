@@ -1,46 +1,45 @@
 //! Browse area. Ownership and spec: docs/slint-phase2.md.
 mod details;
 mod edit;
+mod effects;
 mod empty;
 mod filters;
 mod grid;
 mod groups;
 mod hero;
 mod menu;
-mod rows;
 pub mod scan;
 mod series;
 mod sidebar;
 mod smart;
 
 use super::state::{SlintApp, with_app};
-use super::{AppWindow, BrowseApi, EditCat, EditGroup, EpisodeItem, SideRow};
+use super::{AppWindow, BrowseApi, EditCat, EditGroup, EpisodeItem, MenuEntry, SideRow};
+pub use effects::{RowAction, run as row_action};
 pub use grid::GridModel;
 use parabole_core::app::state::Sel;
+use parabole_core::browse::row_menu::{MenuItem, MenuKind};
+use parabole_core::browse::sidebar::SideRowView;
 use parabole_core::worker::Event;
-pub use rows::{RowAction, run as row_action};
 pub use series::open as open_series;
 use slint::{ComponentHandle, ModelRc, VecModel};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// Per-area UI-thread state, stored in `SlintApp`.
 #[derive(Default)]
 pub struct BrowseArea {
-    pub edit_filter: String,
-    pub confirm_group: Option<i64>,
     pub side_rows: Rc<VecModel<SideRow>>,
+    pub side_view: RefCell<Vec<SideRowView>>,
     pub edit_cats: Rc<VecModel<EditCat>>,
     pub edit_groups: Rc<VecModel<EditGroup>>,
     pub menu_sel: Option<Sel>,
     pub menu_row: Option<usize>,
-    pub series: Option<series::SeriesState>,
     pub series_timer: slint::Timer,
     pub episodes: Rc<VecModel<EpisodeItem>>,
-    pub info: details::InfoStore,
     pub hero: hero::HeroState,
     pub grid: Rc<GridModel>,
-    pub cta: Cell<Option<empty::Cta>>,
+    pub cta: Cell<Option<parabole_core::browse::empty::Cta>>,
     pub group_ctx: Option<groups::GroupCtx>,
     clipboard: Option<arboard::Clipboard>,
 }
@@ -75,7 +74,7 @@ pub fn connect(win: &AppWindow) {
         with_app(|a| a.browse.grid.set_cols(n.max(1) as usize));
     });
     api.on_tile_hide_toggled(|i| {
-        with_app(|a| rows::run(a, i as usize, RowAction::ToggleHidden));
+        with_app(|a| effects::run(a, i as usize, RowAction::ToggleHidden));
     });
     details::connect(win);
     hero::connect(win);
@@ -87,12 +86,28 @@ pub fn connect(win: &AppWindow) {
     menu::connect(win);
 }
 
+fn menu_model(items: Vec<MenuItem>) -> ModelRc<MenuEntry> {
+    let v: Vec<MenuEntry> = items
+        .into_iter()
+        .map(|m| MenuEntry {
+            id: m.id.into(),
+            label: m.label.into(),
+            kind: match m.kind {
+                MenuKind::Item => 0,
+                MenuKind::Header => 1,
+                MenuKind::Separator => 2,
+            },
+        })
+        .collect();
+    ModelRc::new(VecModel::from(v))
+}
+
 pub fn close_series(a: &mut SlintApp) {
     series::close(a);
 }
 
 pub fn activate(a: &mut SlintApp, idx: usize) {
-    rows::run(a, idx, RowAction::Activate);
+    effects::run(a, idx, RowAction::Activate);
 }
 
 /// Sees every worker event first; return it to let the next area and core handle it too.

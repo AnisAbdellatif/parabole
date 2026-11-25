@@ -1,8 +1,7 @@
-//! Group actions (ports `ui/group_actions.rs`).
+//! Group dialog opening and the groups list refresh (the write jobs live in core).
 use crate::slint_ui::BrowseApi;
 use crate::slint_ui::state::SlintApp;
-use parabole_core::app::state::Sel;
-use parabole_core::model::{SourceId, StreamRow};
+use parabole_core::model::SourceId;
 use slint::ComponentHandle;
 use std::time::Duration;
 
@@ -12,36 +11,10 @@ pub struct GroupCtx {
 }
 
 pub fn refresh_groups(a: &mut SlintApp) {
-    match a.core.db.groups(a.profile(), a.core.state.tab) {
-        Ok(g) => a.core.groups = g,
-        Err(e) => a.toast(format!("{e:#}")),
+    if let Some(e) = a.core.reload_groups() {
+        a.toast(e);
     }
     a.push_sidebar();
-}
-
-pub fn add_to_group(a: &mut SlintApp, group: i64, row: &StreamRow) {
-    let (source, key) = (row.source_id, row.key.clone());
-    a.write(
-        move |db| db.add_to_group(group, source, &key),
-        refresh_groups,
-    );
-}
-
-pub fn remove_from_group(a: &mut SlintApp, row: &StreamRow) {
-    if let Some(Sel::Group(g)) = a.core.state.sel {
-        let (source, key) = (row.source_id, row.key.clone());
-        a.write(
-            move |db| db.remove_from_group(g, source, &key),
-            |a| {
-                refresh_groups(a);
-                a.reload_streams();
-            },
-        );
-    }
-}
-
-pub fn delete_group(a: &mut SlintApp, id: i64) {
-    a.write(move |db| db.delete_group(id), |a| a.reload_categories());
 }
 
 /// Stores the dialog context and asks the dialog layer (wired at merge) to open "group".

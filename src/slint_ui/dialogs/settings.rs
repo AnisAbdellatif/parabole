@@ -93,7 +93,7 @@ impl SlintApp {
         crate::slint_ui::sports::apply_settings(self, sports);
         if imdb_changed {
             // forget lookups made under the old setting so the next open asks again
-            self.browse.info.meta.clear();
+            self.core.browse.info.forget_meta();
         }
         Ok(())
     }

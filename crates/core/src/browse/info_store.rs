@@ -89,6 +89,11 @@ impl InfoStore {
         self.meta.insert(key, meta);
     }
 
+    /// Forgets every online lookup so the next open asks again.
+    pub fn forget_meta(&mut self) {
+        self.meta.clear();
+    }
+
     /// Opens the details window on `row`.
     pub fn open_row(&mut self, row: &StreamRow) -> InfoKey {
         let key = (row.source_id, row.media, row.key.clone());

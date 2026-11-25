@@ -11,12 +11,6 @@ impl BrowseState {
         self.edit = on;
         self.confirm_group = None;
     }
-
-    /// Enters edit mode with the name filter pre-filled (sidebar "Hide matching…").
-    pub fn start_edit_with_filter(&mut self, filter: String) {
-        self.edit_filter = filter;
-        self.set_edit(true);
-    }
 }
 
 pub struct EditCtx<'a> {

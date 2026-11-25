@@ -2,9 +2,9 @@
 use super::browse::GridModel;
 use super::images::{Images, Size};
 use super::{StreamItem, TileItem};
-use parabole_core::db::progress::{Watch, classify};
+use parabole_core::browse::row_view::{RowCtx, row_view, tile_view};
 use parabole_core::epg::format;
-use parabole_core::model::{MediaKind, NowNext, SourceId, StreamRow};
+use parabole_core::model::{NowNext, SourceId, StreamRow};
 use slint::{Model, ModelNotify, ModelTracker};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -24,14 +24,6 @@ pub struct StreamModel {
     playing: Cell<Option<i64>>,
     badges: RefCell<HashMap<i64, String>>,
     epg: RefCell<HashMap<i64, NowNext>>,
-}
-
-fn initials(name: &str) -> String {
-    name.split_whitespace()
-        .take(2)
-        .filter_map(|w| w.chars().next())
-        .flat_map(char::to_uppercase)
-        .collect()
 }
 
 impl StreamModel {
@@ -122,30 +114,23 @@ impl StreamModel {
     pub fn tile(&self, i: usize) -> Option<TileItem> {
         let rows = self.rows.borrow();
         let r = rows.get(i)?;
+        let v = tile_view(r);
         let poster = r
             .logo
             .as_deref()
             .and_then(|u| self.images.get(u, Size::Poster));
         Some(TileItem {
             index: i as i32,
-            name: r.name.as_str().into(),
-            sub: r
-                .resume_episode
-                .as_ref()
-                .map_or(String::new(), |e| e.label.clone())
-                .into(),
-            initials: initials(&r.name).into(),
+            name: v.name.into(),
+            sub: v.sub.into(),
+            initials: v.initials.into(),
             has_poster: poster.is_some(),
             poster: poster.unwrap_or_default(),
-            favorite: r.favorite,
-            progress: if classify(r.progress) == Watch::Partial {
-                r.progress.unwrap_or(0.0)
-            } else {
-                0.0
-            },
-            watched: classify(r.progress) == Watch::Watched,
-            hidden: r.hidden,
-            missing: r.missing,
+            favorite: v.favorite,
+            progress: v.progress,
+            watched: v.watched,
+            hidden: v.hidden,
+            missing: v.missing,
         })
     }
 
@@ -167,27 +152,6 @@ impl StreamModel {
             hook(url);
         }
     }
-
-    fn meta(&self, r: &StreamRow) -> String {
-        if r.missing {
-            return "No longer listed by the provider".into();
-        }
-        let mut parts = Vec::new();
-        if let Some(b) = self.badges.borrow().get(&r.id).filter(|b| !b.is_empty()) {
-            parts.push(b.clone());
-        }
-        let now_line = self.epg.borrow().get(&r.id).map(format::now_line);
-        parts.extend(now_line.clone());
-        if self.show_source.get()
-            && let Some(n) = self.source_names.borrow().get(&r.source_id)
-        {
-            parts.push(n.clone());
-        }
-        if let (None, Some(n)) = (&now_line, r.num) {
-            parts.push(format!("Channel {n}"));
-        }
-        parts.join(" · ")
-    }
 }
 
 impl Model for StreamModel {
@@ -200,49 +164,37 @@ impl Model for StreamModel {
     fn row_data(&self, i: usize) -> Option<StreamItem> {
         let rows = self.rows.borrow();
         let r = rows.get(i)?;
-        let airing = (r.media == MediaKind::Live)
-            .then(|| {
-                self.epg
-                    .borrow()
-                    .get(&r.id)
-                    .map(|n| format::fraction(&n.now, format::now_secs()))
-            })
-            .flatten();
+        let v = row_view(
+            r,
+            &RowCtx {
+                show_source: self.show_source.get(),
+                source_names: &self.source_names.borrow(),
+                badges: &self.badges.borrow(),
+                epg: &self.epg.borrow(),
+                playing: self.playing.get(),
+                now: format::now_secs(),
+            },
+        );
         let logo = r
             .logo
             .as_deref()
             .and_then(|u| self.images.get(u, Size::Logo));
         Some(StreamItem {
-            name: r.name.as_str().into(),
-            meta: self.meta(r).into(),
-            initials: initials(&r.name).into(),
+            name: v.name.into(),
+            meta: v.meta.into(),
+            initials: v.initials.into(),
             has_logo: logo.is_some(),
             logo: logo.unwrap_or_default(),
-            favorite: r.favorite,
-            progress: airing.unwrap_or(if classify(r.progress) == Watch::Partial {
-                r.progress.unwrap_or(0.0)
-            } else {
-                0.0
-            }),
-            watched: airing.is_none() && classify(r.progress) == Watch::Watched,
-            missing: r.missing,
-            hidden: r.hidden,
-            playing: self.playing.get() == Some(r.id),
+            favorite: v.favorite,
+            progress: v.progress,
+            watched: v.watched,
+            missing: v.missing,
+            hidden: v.hidden,
+            playing: v.playing,
         })
     }
 
     fn model_tracker(&self) -> &dyn ModelTracker {
         &self.notify
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::initials;
-
-    #[test]
-    fn initials_take_two_words() {
-        assert_eq!(initials("bbc one hd"), "BO");
-        assert_eq!(initials("CNN"), "C");
     }
 }

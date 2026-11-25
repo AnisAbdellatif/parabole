@@ -1,10 +1,11 @@
 //! Hero banner: tracks the focused row, looks up backdrop/colour/info and pushes `HeroExtra`.
+//! What it says (meta line, Play/Resume label, backdrop choice) is core's: `browse::hero`.
 use super::details;
 use crate::slint_ui::images::Size;
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, HeroExtra};
-use parabole_core::db::progress::{Watch, classify};
-use parabole_core::model::{MediaInfo, MediaKind, StreamRow};
+use parabole_core::browse::hero::{hero_view, shows_hero};
+use parabole_core::model::StreamRow;
 use slint::{ComponentHandle, Timer, TimerMode};
 use std::time::Duration;
 
@@ -16,72 +17,21 @@ pub struct HeroState {
     timer: Timer,
 }
 
-fn parse_secs(s: &str) -> Option<u64> {
-    let mut parts = s.trim().split(':');
-    let (mut total, mut n) = (0u64, 0);
-    for p in parts.by_ref() {
-        total = total * 60 + p.trim().parse::<u64>().ok()?;
-        n += 1;
-    }
-    (n >= 2).then_some(total)
-}
-
-fn fmt_hms(secs: u64) -> String {
-    format!("{}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)
-}
-
-fn meta(info: &MediaInfo) -> String {
-    let year = info
-        .release_date
-        .as_deref()
-        .and_then(|d| d.get(..4))
-        .filter(|y| y.chars().all(|c| c.is_ascii_digit()));
-    [year, info.duration.as_deref(), info.rating.as_deref()]
-        .into_iter()
-        .flatten()
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(" · ")
-}
-
-fn action(row: &StreamRow, info: Option<&MediaInfo>) -> String {
-    if row.media == MediaKind::Series {
-        return row
-            .resume_episode
-            .as_ref()
-            .map_or("Episodes".into(), |e| format!("Resume {}", e.label));
-    }
-    if classify(row.progress) != Watch::Partial {
-        return "Play".into();
-    }
-    let at = info
-        .and_then(|i| i.duration.as_deref())
-        .and_then(parse_secs)
-        .zip(row.progress)
-        .map(|(d, f)| fmt_hms((d as f64 * f64::from(f)) as u64));
-    at.map_or("Resume".into(), |t| format!("Resume {t}"))
-}
-
-fn build(a: &SlintApp, idx: usize, row: &StreamRow) -> HeroExtra {
+fn build(a: &SlintApp, idx: usize, row: &StreamRow) -> Option<HeroExtra> {
+    let key = (row.source_id, row.media, row.key.clone());
+    let v = hero_view(row, a.core.browse.info.cached(&key))?;
     let mut h = HeroExtra {
         index: idx as i32,
         ..Default::default()
     };
-    let key = (row.source_id, row.media, row.key.clone());
-    let info = details::cached(a, &key);
-    let url = info
-        .and_then(|i| i.backdrop.as_deref().or(i.cover.as_deref()))
-        .or(row.logo.as_deref());
-    if let Some(img) = url.and_then(|u| a.images.get(u, Size::Backdrop)) {
+    if let Some(img) = v.backdrop_url.and_then(|u| a.images.get(u, Size::Backdrop)) {
         h.backdrop = img;
         h.has_backdrop = true;
     }
-    if let Some(i) = info {
-        h.meta = meta(i).into();
-        h.plot = i.plot.clone().unwrap_or_default().into();
-    }
-    h.action = action(row, info).into();
-    h
+    h.meta = v.meta.into();
+    h.plot = v.plot.into();
+    h.action = v.action.into();
+    Some(h)
 }
 
 /// Re-pushes the hero for the current focus (image or info arrived, list changed).
@@ -94,8 +44,7 @@ pub fn push(a: &SlintApp) {
         .hero
         .focus
         .and_then(|i| a.streams.row(i).map(|r| (i, r)))
-        .filter(|(_, r)| r.media != MediaKind::Live)
-        .map(|(i, r)| build(a, i, &r))
+        .and_then(|(i, r)| build(a, i, &r))
         .unwrap_or(HeroExtra {
             index: -1,
             ..Default::default()
@@ -119,7 +68,7 @@ pub fn focus(a: &mut SlintApp, idx: i32) {
 
 fn settle(a: &mut SlintApp) {
     let row = a.browse.hero.focus.and_then(|i| a.streams.row(i));
-    if let Some(row) = row.filter(|r| r.media != MediaKind::Live) {
+    if let Some(row) = row.filter(shows_hero) {
         details::request(a, &(row.source_id, row.media, row.key));
     }
 }
@@ -141,29 +90,4 @@ pub fn connect(win: &AppWindow) {
     api.on_hero_details(|i| {
         with_app(|a| super::row_action(a, i as usize, super::RowAction::Info));
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn resume_time_formats_from_duration_and_fraction() {
-        assert_eq!(parse_secs("02:00:00"), Some(7200));
-        assert_eq!(parse_secs("45:10"), Some(2710));
-        assert_eq!(parse_secs("108 min"), None);
-        assert_eq!(fmt_hms((7200.0 * 0.6) as u64), "1:12:00");
-    }
-
-    #[test]
-    fn meta_joins_year_duration_rating() {
-        let i = MediaInfo {
-            release_date: Some("1999-03-31".into()),
-            duration: Some("02:16:00".into()),
-            rating: Some("8.7".into()),
-            ..Default::default()
-        };
-        assert_eq!(meta(&i), "1999 · 02:16:00 · 8.7");
-        assert_eq!(meta(&MediaInfo::default()), "");
-    }
 }

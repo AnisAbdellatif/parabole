@@ -139,13 +139,15 @@ impl SeriesState {
         let found = crate::episodes::find(&self.seasons, episode_id);
         let label = found.map_or_else(String::new, |(s, e)| crate::episodes::label(s, e));
         let trakt = found.and_then(|(season, ep)| Some((season.number, ep.episode_num?)));
-        let command = trakt.map(|(season, number)| Command::TraktHistory {
-            profile,
-            source,
-            series_key: series_key.clone(),
-            season,
-            number,
-            watched,
+        let command = trakt.map(|(season, number)| {
+            Box::new(Command::TraktHistory {
+                profile,
+                source,
+                series_key: series_key.clone(),
+                season,
+                number,
+                watched,
+            })
         });
         WriteJob::new(Then::SeriesWatched(command), move |db| {
             if watched {

@@ -15,14 +15,16 @@ pub enum Then {
     PushSidebar,
     PushEdit,
     /// Episode watched mark: on success tell Trakt; then re-read the episode progress.
-    SeriesWatched(Option<Command>),
+    SeriesWatched(Option<Box<Command>>),
     /// Toast this text when the write succeeded.
     ToastOnOk(&'static str),
 }
 
+pub type WriteFn = Box<dyn FnOnce(&Db) -> anyhow::Result<()> + Send>;
+
 /// A DB write for the writer thread plus what to do after it.
 pub struct WriteJob {
-    pub run: Box<dyn FnOnce(&Db) -> anyhow::Result<()> + Send>,
+    pub run: WriteFn,
     pub then: Then,
 }
 

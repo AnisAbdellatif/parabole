@@ -167,14 +167,17 @@ fn watched_job_mirrors_to_trakt_only_with_an_episode_number() {
     let mut s = open();
     s.loaded(1, "show", Ok(seasons()));
     let with = s.watched_job(1, "a", true);
+    let Then::SeriesWatched(Some(cmd)) = with.then else {
+        panic!("expected a Trakt command");
+    };
     assert!(matches!(
-        with.then,
-        Then::SeriesWatched(Some(Command::TraktHistory {
+        *cmd,
+        Command::TraktHistory {
             season: 1,
             number: 1,
             watched: true,
             ..
-        }))
+        }
     ));
     assert!(matches!(
         s.watched_job(1, "b", true).then,
