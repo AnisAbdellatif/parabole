@@ -52,10 +52,7 @@ impl AppCore {
             Ok(c) => self.categories = c,
             Err(e) => errs.push(format!("{e:#}")),
         }
-        match self.db.groups(profile, tab) {
-            Ok(g) => self.groups = g,
-            Err(e) => errs.push(format!("{e:#}")),
-        }
+        errs.extend(self.reload_groups());
         errs.extend(self.reload_smart());
         self.state.sel = valid_selection(
             self.state.sel.take(),
@@ -65,6 +62,17 @@ impl AppCore {
             &self.categories,
         );
         errs
+    }
+
+    /// The profile's groups of the current tab; the error text when the query failed.
+    pub fn reload_groups(&mut self) -> Option<String> {
+        match self.db.groups(self.profile(), self.state.tab) {
+            Ok(g) => {
+                self.groups = g;
+                None
+            }
+            Err(e) => Some(format!("{e:#}")),
+        }
     }
 
     fn reload_smart(&mut self) -> Option<String> {

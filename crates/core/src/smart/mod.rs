@@ -3,8 +3,10 @@
 
 pub mod claimed;
 pub mod scan_picker;
+pub mod scan_view;
 #[cfg(test)]
 mod tests;
+pub mod view;
 
 use crate::db::alt_name::normalize;
 use crate::model::{Quality, StreamRow};

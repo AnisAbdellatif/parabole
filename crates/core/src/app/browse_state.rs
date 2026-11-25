@@ -1,6 +1,8 @@
 //! Browse list state, and how the selection and search turn into rows.
 use super::state::Sel;
+use crate::browse::info_store::InfoStore;
 use crate::browse::search_filter::SearchFilter;
+use crate::browse::series::SeriesState;
 use crate::browse::sort::SortMode;
 use crate::db::Db;
 use crate::model::{CategoryRow, MediaKind, ProfileId, SourceId, StreamGroup, StreamRow};
@@ -15,6 +17,13 @@ pub struct BrowseState {
     pub filter: SearchFilter,
     /// Edit mode shows hidden categories.
     pub edit: bool,
+    /// Edit mode: name filter for "hide/show matching".
+    pub edit_filter: String,
+    /// Edit mode: the group whose delete was clicked once.
+    pub confirm_group: Option<i64>,
+    /// The series page, when open.
+    pub series: Option<SeriesState>,
+    pub info: InfoStore,
 }
 
 /// What the list is about to show.
