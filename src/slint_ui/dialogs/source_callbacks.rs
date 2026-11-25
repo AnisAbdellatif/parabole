@@ -1,12 +1,12 @@
 //! Sources dialog callbacks.
 use super::{AppWindow, DialogApi};
 use crate::slint_ui::state::with_app;
-use parabole_core::player::ua_preset::PRESETS;
+use parabole_core::sources::dialog::{hours_rewrite, parse_hours, ua_for_preset};
 use parabole_core::sources::form::detect_paste;
 use parabole_core::worker::{Command, auto_refresh};
 use slint::ComponentHandle;
 
-use super::sources::{CUSTOM_UA, reset_form};
+use super::sources::reset_form;
 
 pub fn connect(win: &AppWindow) {
     let api = win.global::<DialogApi>();
@@ -70,12 +70,8 @@ pub fn connect(win: &AppWindow) {
     let weak = win.as_weak();
     api.on_form_ua_selected(move |i| {
         let Some(w) = weak.upgrade() else { return };
-        match i {
-            1..=4 => w
-                .global::<DialogApi>()
-                .set_form_ua(PRESETS[i as usize - 1].1.into()),
-            CUSTOM_UA => {}
-            _ => w.global::<DialogApi>().set_form_ua("".into()),
+        if let Some(ua) = ua_for_preset(i) {
+            w.global::<DialogApi>().set_form_ua(ua.into());
         }
     });
     api.on_form_submit(|| {
@@ -94,13 +90,10 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_auto_hours_commit(|text| {
         with_app(|a| {
-            let hours = text.trim().parse::<u32>().unwrap_or(0).min(720);
+            let hours = parse_hours(&text);
             a.write(move |db| auto_refresh::set_hours(db, hours), |_| {});
-            // committed on every edit: leave an empty field alone while the user retypes it
-            let shown = hours.to_string();
             if let Some(w) = a.win.upgrade()
-                && !text.trim().is_empty()
-                && text.trim() != shown
+                && let Some(shown) = hours_rewrite(&text, hours)
             {
                 w.global::<DialogApi>().set_auto_hours(shown.into());
             }

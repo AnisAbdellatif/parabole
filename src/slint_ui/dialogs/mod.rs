@@ -11,7 +11,10 @@ mod trakt;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, DialogApi};
-use parabole_core::model::{ProfileId, SourceId};
+use parabole_core::model::SourceId;
+use parabole_core::profiles::dialog::ProfilesDialog;
+use parabole_core::smart::scan_picker::ScanPicker;
+use parabole_core::trakt::dialog::TraktUi;
 use parabole_core::worker::Event;
 use slint::ComponentHandle;
 use std::collections::HashSet;
@@ -23,9 +26,9 @@ pub struct DialogArea {
     editing: Option<SourceId>,
     checking: HashSet<SourceId>,
     confirm_source: Option<SourceId>,
-    renaming: Option<ProfileId>,
-    confirm_profile: Option<ProfileId>,
-    scan: Vec<scan::Entry>,
+    profiles: ProfilesDialog,
+    scan: ScanPicker,
+    trakt: TraktUi,
 }
 
 /// Registers this area's `DialogApi` callbacks. Called once from `run()`.

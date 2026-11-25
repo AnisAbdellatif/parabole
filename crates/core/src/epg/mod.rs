@@ -3,6 +3,7 @@ pub mod country;
 mod fetch;
 pub mod format;
 mod fuzzy;
+pub mod guides_dialog;
 pub mod matching;
 mod parse;
 pub mod pick;

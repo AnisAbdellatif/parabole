@@ -1,7 +1,7 @@
 //! Appearance settings tab: edits apply live to `Theme` and are saved to the UI state file.
 use super::AppWindow;
 use crate::slint_ui::AppearanceApi;
-use crate::slint_ui::appearance::{ACCENTS, Appearance};
+use crate::slint_ui::appearance::{ACCENTS, Appearance, rgb};
 use crate::slint_ui::state::{SlintApp, with_app};
 use slint::{Color, ComponentHandle, ModelRc, VecModel};
 
@@ -15,7 +15,7 @@ fn update(a: &mut SlintApp, f: impl FnOnce(&mut Appearance), save: bool) {
     f(&mut ap);
     a.state.appearance = ap.clamped();
     if let Some(w) = a.win.upgrade() {
-        a.state.appearance.apply(&w);
+        crate::slint_ui::appearance::apply(&a.state.appearance, &w);
     }
     if save {
         let res = a.state.save(&a.state_path);
@@ -55,10 +55,7 @@ impl SlintApp {
         let Some(w) = self.win.upgrade() else { return };
         let ap = self.state.appearance.clamped();
         let api = w.global::<AppearanceApi>();
-        let swatches: Vec<Color> = ACCENTS
-            .iter()
-            .map(|(c, _)| Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, *c as u8))
-            .collect();
+        let swatches: Vec<Color> = ACCENTS.iter().map(|(c, _)| rgb(*c)).collect();
         api.set_swatches(ModelRc::new(VecModel::from(swatches)));
         api.set_accent(ap.accent.into());
         api.set_mode(ap.mode.into());

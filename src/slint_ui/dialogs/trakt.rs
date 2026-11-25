@@ -1,10 +1,9 @@
 //! Trakt row of the Services tab: sign-in by code, disconnect, "report what I watch".
 use super::{AppWindow, DialogApi};
 use crate::slint_ui::state::{SlintApp, with_app};
-use parabole_core::worker::trakt::store;
+use parabole_core::trakt::dialog::{self, TraktUi};
 use parabole_core::worker::{Command, TraktUpdate};
 use slint::ComponentHandle;
-use std::process::Command as Process;
 
 const NOT_CONNECTED: i32 = 0;
 const WAITING: i32 = 1;
@@ -30,7 +29,7 @@ pub fn connect(win: &AppWindow) {
     api.on_trakt_open(|| {
         with_app(|a| {
             if let Some(w) = a.win.upgrade() {
-                open_url(&w.global::<DialogApi>().get_trakt_url());
+                dialog::open_url_safe(&w.global::<DialogApi>().get_trakt_url());
             }
         });
     });
@@ -47,73 +46,41 @@ pub fn connect(win: &AppWindow) {
     });
 }
 
-/// Opens an https address in the default browser; no shell is involved.
-fn open_url(url: &str) {
-    if !url.starts_with("https://") {
-        return;
+fn show(api: &DialogApi, ui: &TraktUi) {
+    match ui {
+        TraktUi::NotConnected => api.set_trakt_state(NOT_CONNECTED),
+        TraktUi::Waiting { code, url } => {
+            api.set_trakt_code(code.as_str().into());
+            api.set_trakt_url(url.as_str().into());
+            api.set_trakt_state(WAITING);
+        }
+        TraktUi::Connected { user } => {
+            api.set_trakt_user(user.as_str().into());
+            api.set_trakt_state(CONNECTED);
+        }
     }
-    let program = if cfg!(target_os = "macos") {
-        "open"
-    } else if cfg!(windows) {
-        "explorer"
-    } else {
-        "xdg-open"
-    };
-    let _ = Process::new(program).arg(url).spawn();
 }
 
 /// Shows the stored sign-in of the current profile; keeps a code the user is still entering.
-pub fn load(a: &SlintApp) {
-    let Some(w) = a.win.upgrade() else { return };
-    let api = w.global::<DialogApi>();
-    let profile = a.profile();
-    api.set_set_trakt_scrobble(store::scrobble_enabled(&a.db, profile));
-    match store::tokens(&a.db, profile) {
-        Some(t) => {
-            api.set_trakt_user(t.username.unwrap_or_default().into());
-            api.set_trakt_state(CONNECTED);
-        }
-        None if api.get_trakt_state() == WAITING => {}
-        None => api.set_trakt_state(NOT_CONNECTED),
+pub fn load(a: &mut SlintApp) {
+    let ui = dialog::load(&a.db, a.profile(), &a.dialogs.trakt);
+    if let Some(w) = a.win.upgrade() {
+        show(&w.global::<DialogApi>(), &ui);
     }
+    a.dialogs.trakt = ui;
 }
 
 pub fn on_event(a: &mut SlintApp, update: &TraktUpdate) {
-    let profile = a.profile();
-    let Some(w) = a.win.upgrade() else { return };
-    let api = w.global::<DialogApi>();
-    match update {
-        TraktUpdate::Code {
-            profile: p,
-            user_code,
-            url,
-        } if *p == profile => {
-            api.set_trakt_code(user_code.as_str().into());
-            api.set_trakt_url(url.as_str().into());
-            api.set_trakt_error("".into());
-            api.set_trakt_state(WAITING);
-        }
-        TraktUpdate::Connected {
-            profile: p,
-            username,
-        } if *p == profile => {
-            api.set_trakt_user(username.as_str().into());
-            api.set_trakt_error("".into());
-            api.set_trakt_state(CONNECTED);
-            a.toast(if username.is_empty() {
-                "Trakt connected".to_string()
-            } else {
-                format!("Trakt connected as @{username}")
-            });
-        }
-        TraktUpdate::Disconnected { profile: p } if *p == profile => {
-            api.set_trakt_error("".into());
-            api.set_trakt_state(NOT_CONNECTED);
-        }
-        TraktUpdate::Failed { profile: p, error } if *p == profile => {
-            api.set_trakt_error(error.as_str().into());
-            api.set_trakt_state(NOT_CONNECTED);
-        }
-        _ => {}
+    let Some(r) = dialog::reduce(a.profile(), update) else {
+        return;
+    };
+    if let Some(w) = a.win.upgrade() {
+        let api = w.global::<DialogApi>();
+        api.set_trakt_error(r.error.as_str().into());
+        show(&api, &r.ui);
+    }
+    a.dialogs.trakt = r.ui;
+    if let Some(t) = r.toast {
+        a.toast(t);
     }
 }
