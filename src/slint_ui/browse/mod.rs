@@ -7,25 +7,22 @@ mod grid;
 mod groups;
 mod hero;
 mod menu;
-mod meta_fields;
 mod rows;
 pub mod scan;
-mod search_filter;
 mod series;
 mod sidebar;
 mod smart;
-mod sort;
 
 use super::state::{Sel, SlintApp, with_app};
 use super::{AppWindow, BrowseApi, EditCat, EditGroup, EpisodeItem, SideRow};
 pub use filters::load_sort;
 pub use grid::GridModel;
+use parabole_core::browse::search_filter::SearchFilter;
+use parabole_core::browse::sort::SortMode;
 use parabole_core::worker::Event;
 pub use rows::{RowAction, run as row_action};
-use search_filter::SearchFilter;
 pub use series::open as open_series;
 use slint::{ComponentHandle, ModelRc, VecModel};
-use sort::SortMode;
 use std::cell::Cell;
 use std::rc::Rc;
 

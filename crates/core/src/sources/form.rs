@@ -1,6 +1,6 @@
 //! Add/edit source form: paste detection and building a `Source` (mirrors `ui/sources/form.rs`).
-use parabole_core::model::{Source, SourceId, SourceInput, SourceKind};
-use parabole_core::sources::detect::detect;
+use crate::model::{Source, SourceId, SourceInput, SourceKind};
+use crate::sources::detect::detect;
 
 #[derive(Default)]
 pub struct Fields {

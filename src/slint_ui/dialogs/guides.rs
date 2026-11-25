@@ -1,9 +1,9 @@
 //! Settings → TV guides tab: list, enable, order, add, remove, refresh. Changes apply immediately.
 use super::{AppWindow, DialogApi};
 use crate::slint_ui::GuideRowItem;
-use crate::slint_ui::epg::format::now_secs;
 use crate::slint_ui::state::{SlintApp, with_app};
 use parabole_core::epg::catalog;
+use parabole_core::epg::format::now_secs;
 use parabole_core::model::Guide;
 use parabole_core::worker::Command;
 use slint::{ComponentHandle, ModelRc, VecModel};

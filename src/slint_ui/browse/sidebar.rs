@@ -1,10 +1,10 @@
 //! Sidebar rows, group/category menu, pinning, keyboard focus
 //! (ports `ui/sidebar_rows.rs`, `ui/sidebar_groups.rs`, the sidebar half of `ui/nav_keys.rs`).
 use super::groups;
-use super::sort::SortMode;
 use crate::slint_ui::callbacks::select;
 use crate::slint_ui::state::{Sel, SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, Core, MenuEntry, SideRow};
+use parabole_core::browse::sort::SortMode;
 use parabole_core::model::MediaKind;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 

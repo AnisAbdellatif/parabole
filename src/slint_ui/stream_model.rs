@@ -1,9 +1,9 @@
 //! Lazy list model: rows stay as `StreamRow`; `StreamItem`s are built per visible row.
 use super::browse::GridModel;
-use super::epg::format;
 use super::images::{Images, Size};
 use super::{StreamItem, TileItem};
 use parabole_core::db::progress::{Watch, classify};
+use parabole_core::epg::format;
 use parabole_core::model::{MediaKind, NowNext, SourceId, StreamRow};
 use slint::{Model, ModelNotify, ModelTracker};
 use std::cell::{Cell, RefCell};

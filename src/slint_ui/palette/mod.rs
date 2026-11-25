@@ -1,12 +1,11 @@
 //! Cmd/Ctrl+K command palette: search results arrive from the worker, the rest is built locally.
-mod entries;
-mod fuzzy;
 mod run;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, Core, PaletteApi, PaletteItem};
-use entries::{Entry, actions, media_label};
 use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::palette::entries::{Entry, actions, media_label};
+use parabole_core::palette::fuzzy;
 use parabole_core::worker::{Command, Event};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::time::Duration;

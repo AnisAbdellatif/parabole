@@ -1,7 +1,7 @@
 //! TV guide: now-line on live rows, per-channel guide panel, player now-line.
-pub mod format;
 pub mod guide;
 mod guide_pick;
+use parabole_core::epg::format;
 
 use super::PlayerApi;
 use super::state::{SlintApp, with_app};

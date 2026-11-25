@@ -5,9 +5,9 @@
 //!   `vm_seed --wait <secs>`             wait for that refresh; prints only "refresh ok" or "refresh failed"
 //! Real mode never prints the file content or error texts (they can contain the credentials).
 use anyhow::{Context, Result, bail};
-use parabole::slint_ui::paths::db_path;
 use parabole_core::db::Db;
 use parabole_core::model::{Source, SourceInput, SourceKind};
+use parabole_core::paths::db_path;
 use parabole_core::player::{PlayerKind, PlayerSettings};
 use parabole_core::sources::detect::detect;
 use parabole_core::sources::m3u;

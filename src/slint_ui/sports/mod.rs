@@ -1,7 +1,6 @@
 //! Sports tab: asks the worker for matches, shows them, refreshes while live.
-mod filter;
 mod push;
-mod rows;
+use parabole_core::sports::view::filter;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, BrowseApi, Core, SportsApi};

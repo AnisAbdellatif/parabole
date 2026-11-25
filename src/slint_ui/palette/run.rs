@@ -1,9 +1,9 @@
 //! Runs a chosen palette entry. Slint callbacks are invoked deferred: we are inside `with_app`.
-use super::entries::{Action, Entry};
 use crate::slint_ui::dialogs::appearance::commit;
 use crate::slint_ui::state::{Sel, SlintApp};
 use crate::slint_ui::{AppWindow, Core, DialogApi, PlayerApi};
 use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::palette::entries::{Action, Entry};
 use parabole_core::worker::Command;
 use slint::ComponentHandle;
 use std::time::Duration;

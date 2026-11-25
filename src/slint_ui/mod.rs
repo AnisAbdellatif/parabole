@@ -10,20 +10,18 @@ mod events;
 pub mod fonts;
 mod images;
 mod palette;
-pub mod paths;
 mod player;
 mod push;
 mod sports;
 mod state;
 mod stream_model;
 mod wiring;
-mod writer;
 
 use anyhow::{Context, Result};
 use images::Images;
 use parabole_core::db::Db;
+use parabole_core::paths::{db_path, install_mpv_script};
 use parabole_core::worker::{self, Command};
-use paths::{db_path, install_mpv_script};
 use slint::{ComponentHandle, ModelRc};
 use state::{APP, Persisted, SlintApp, with_app};
 use std::rc::Rc;
@@ -47,7 +45,7 @@ pub fn build(path: &std::path::Path) -> Result<AppWindow> {
     let path = path.to_path_buf();
     install_mpv_script(&path);
     let db = Db::open(&path).context("open database")?;
-    let writer = writer::Writer::spawn(&path)?;
+    let writer = parabole_core::db::writer::Writer::spawn(&path)?;
     let default_profile = db.ensure_default_profile()?;
     let win = AppWindow::new().context("create window")?;
     let worker = worker::spawn(

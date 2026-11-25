@@ -12,6 +12,7 @@ pub mod retry;
 mod settings;
 mod state;
 mod stats;
+pub mod ua_preset;
 mod validate;
 
 pub use locate::find_binary;

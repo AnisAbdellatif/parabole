@@ -1,6 +1,7 @@
 pub mod catalog;
 pub mod country;
 mod fetch;
+pub mod format;
 mod fuzzy;
 pub mod matching;
 mod parse;

@@ -1,8 +1,8 @@
 //! Movie/series details window and provider-info cache (ports `ui/details_view.rs`).
-use super::meta_fields;
 use crate::slint_ui::images::Size;
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, FieldItem, InfoView};
+use parabole_core::browse::meta_fields;
 use parabole_core::model::{MediaInfo, MediaKind, Meta, SourceId, SourceKind, StreamRow};
 use parabole_core::worker::Command;
 use slint::{ComponentHandle, ModelRc, VecModel};

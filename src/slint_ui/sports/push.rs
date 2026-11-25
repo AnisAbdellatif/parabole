@@ -1,7 +1,8 @@
 //! Pushes the area's state into `SportsApi`.
-use super::{enabled, filter, local_tz, now, rows};
+use super::{enabled, local_tz, now};
 use crate::slint_ui::state::SlintApp;
 use crate::slint_ui::{SportsApi, SportsChannel, SportsRow};
+use parabole_core::sports::view::{filter, rows};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 pub(super) fn push(a: &SlintApp) {

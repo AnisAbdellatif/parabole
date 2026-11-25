@@ -1,10 +1,10 @@
 //! Sources dialog (mirrors `ui/sources/{mod,list,account,ua_preset}.rs`).
 use super::DialogApi;
-use super::source_form::Fields;
-use super::ua_preset::{PRESETS, is_custom};
 use crate::slint_ui::SourceRow;
 use crate::slint_ui::state::SlintApp;
 use parabole_core::model::SourceKind;
+use parabole_core::player::ua_preset::{PRESETS, is_custom};
+use parabole_core::sources::form::Fields;
 use parabole_core::sources::xtream::{AccountInfo, Expiry, format_date};
 use parabole_core::worker::{Command, auto_refresh};
 use slint::{ComponentHandle, ModelRc, VecModel};

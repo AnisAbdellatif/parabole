@@ -9,6 +9,7 @@ pub mod s365;
 pub mod sportsdb;
 #[cfg(test)]
 mod tests_live;
+pub mod view;
 
 use anyhow::{Context, Result};
 use reqwest::blocking::Client;

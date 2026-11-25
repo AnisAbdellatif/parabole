@@ -1,8 +1,8 @@
 //! Guide panel for one channel.
-use super::format::{fraction, hm, now_secs};
 use super::guide_pick;
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, GuideItem};
+use parabole_core::epg::format::{fraction, hm, now_secs};
 use parabole_core::model::{GuideId, SourceId, StreamRow};
 use slint::{ComponentHandle, ModelRc, VecModel};
 

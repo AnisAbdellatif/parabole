@@ -1,11 +1,11 @@
 //! Search chips (media kind, source) and how they resolve against the tab and top-bar source.
-use parabole_core::model::{MediaKind, SourceId};
+use crate::model::{MediaKind, SourceId};
 
 /// `None` = follow the current tab / top-bar source; `Some(x)` = chip override (`x: None` = all).
 #[derive(Default)]
 pub struct SearchFilter {
-    pub(crate) media: Option<Option<MediaKind>>,
-    pub(crate) source: Option<Option<SourceId>>,
+    pub media: Option<Option<MediaKind>>,
+    pub source: Option<Option<SourceId>>,
 }
 
 impl SearchFilter {
@@ -18,7 +18,7 @@ impl SearchFilter {
     }
 }
 
-pub(crate) const MEDIA_CHIPS: [(&str, Option<MediaKind>); 4] = [
+pub const MEDIA_CHIPS: [(&str, Option<MediaKind>); 4] = [
     ("All", None),
     ("Live", Some(MediaKind::Live)),
     ("Movies", Some(MediaKind::Movie)),

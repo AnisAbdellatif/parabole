@@ -30,6 +30,7 @@ mod sports_cache;
 mod tests;
 pub mod track_prefs;
 mod trakt_queue;
+pub mod writer;
 
 use anyhow::{Context, Result};
 use rusqlite::Connection;

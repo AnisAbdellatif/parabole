@@ -1,30 +1,23 @@
 //! Player area: embedded libmpv drawn into the Slint window. Spec: docs/slint-phase2.md.
-mod autonext;
 mod carousel;
-mod chrome;
 mod controls;
 mod gl;
 mod keys;
 mod pip;
 mod playback;
-mod quality;
-mod scrobble;
-mod session;
 mod sync;
-mod track_memory;
 mod video;
-mod zap;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, StreamItem, TrackItem};
+use parabole_core::playback::session::Session;
+use parabole_core::playback::zap::ZapBuffer;
 use parabole_core::player::embed::MpvCore;
 use parabole_core::player::{PlayerSettings, TrackInfo};
 use parabole_core::worker::{Command, Event, player_settings};
-use session::Session;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use zap::ZapBuffer;
 
 /// Per-area UI-thread state, stored in `SlintApp`.
 #[derive(Default)]

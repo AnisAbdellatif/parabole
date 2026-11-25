@@ -1,8 +1,8 @@
 //! Sort selector and search-filter chips (ports `ui/sort.rs`, `ui/search_filter.rs`).
-use super::search_filter::MEDIA_CHIPS;
-use super::sort::SortMode;
 use crate::slint_ui::state::{Sel, SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, ChipItem, MenuEntry};
+use parabole_core::browse::search_filter::MEDIA_CHIPS;
+use parabole_core::browse::sort::SortMode;
 use parabole_core::model::MediaKind;
 use slint::{ComponentHandle, ModelRc, VecModel};
 

@@ -1,8 +1,8 @@
 //! Mirrors the session and mpv state into `PlayerApi` properties.
 use super::super::state::SlintApp;
 use super::super::{AppWindow, PlayerApi, TrackItem};
-use super::chrome;
 use parabole_core::model::MediaKind;
+use parabole_core::playback::chrome;
 use parabole_core::player::{TrackInfo, TrackKind};
 use slint::{ComponentHandle, ModelRc, SharedString};
 use std::time::Instant;

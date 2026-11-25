@@ -1,4 +1,4 @@
-use parabole_core::model::StreamRow;
+use crate::model::StreamRow;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SortMode {
@@ -9,9 +9,9 @@ pub enum SortMode {
 }
 
 impl SortMode {
-    pub(crate) const ALL: [SortMode; 3] = [SortMode::Provider, SortMode::Number, SortMode::Name];
+    pub const ALL: [SortMode; 3] = [SortMode::Provider, SortMode::Number, SortMode::Name];
 
-    pub(crate) fn as_str(self) -> &'static str {
+    pub fn as_str(self) -> &'static str {
         match self {
             SortMode::Provider => "provider",
             SortMode::Number => "number",
@@ -19,7 +19,7 @@ impl SortMode {
         }
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             SortMode::Provider => "Provider order",
             SortMode::Number => "Number",
@@ -27,7 +27,7 @@ impl SortMode {
         }
     }
 
-    pub(crate) fn parse(s: &str) -> Self {
+    pub fn parse(s: &str) -> Self {
         Self::ALL
             .into_iter()
             .find(|m| m.as_str() == s)
@@ -47,7 +47,7 @@ impl SortMode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use parabole_core::model::MediaKind;
+    use crate::model::MediaKind;
 
     fn row(name: &str, num: Option<i64>) -> StreamRow {
         StreamRow {

@@ -1,5 +1,5 @@
 //! Merges online details over provider details into the labelled fields of the info view.
-use parabole_core::model::{MediaInfo, MediaKind, Meta};
+use crate::model::{MediaInfo, MediaKind, Meta};
 
 /// 950 / 12K / 2.3M
 pub fn votes(n: i64) -> String {

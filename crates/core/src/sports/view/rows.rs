@@ -1,8 +1,8 @@
-//! Text for the Sports tab: pure formatting of matches, no Slint types.
+//! Text for the Sports tab: pure formatting of matches, independent of any UI toolkit.
 use super::filter;
+use crate::model::{Broadcast, Match, MatchStatus, ProviderStatus};
+use crate::sports::lang;
 use chrono::{DateTime, TimeZone};
-use parabole_core::model::{Broadcast, Match, MatchStatus, ProviderStatus};
-use parabole_core::sports::lang;
 use std::collections::BTreeSet;
 
 pub struct RowText {

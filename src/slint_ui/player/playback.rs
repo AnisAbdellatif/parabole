@@ -1,9 +1,11 @@
 //! Session lifecycle and the housekeeping tick; mirrors `ui/player/mod.rs` (`embed_tick`).
 use super::super::Core;
 use super::super::state::{SlintApp, with_app};
-use super::session::{EndAction, SAVE_EVERY, STABLE_AFTER_S, Session, end_action};
-use super::{autonext, quality, scrobble, track_memory};
 use super::{carousel, sync};
+use parabole_core::playback::session::{
+    EndAction, SAVE_EVERY, STABLE_AFTER_S, Session, end_action,
+};
+use parabole_core::playback::{autonext, quality, scrobble, track_memory};
 use parabole_core::player::{Notice, PlayerKind};
 use parabole_core::worker::{Command, EmbedPlay, Track, player_settings};
 use slint::ComponentHandle;

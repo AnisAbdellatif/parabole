@@ -1,8 +1,8 @@
 //! Sources dialog callbacks.
-use super::source_form::detect_paste;
-use super::ua_preset::PRESETS;
 use super::{AppWindow, DialogApi};
 use crate::slint_ui::state::with_app;
+use parabole_core::player::ua_preset::PRESETS;
+use parabole_core::sources::form::detect_paste;
 use parabole_core::worker::{Command, auto_refresh};
 use slint::ComponentHandle;
 

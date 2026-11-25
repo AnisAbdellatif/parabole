@@ -1,9 +1,10 @@
 use super::autonext::AutoNext;
 use super::scrobble::Scrobble;
+#[cfg(feature = "embedded-mpv")]
 use super::track_memory::TrackMemory;
-use parabole_core::model::{MediaKind, PlayRequest};
-use parabole_core::player::retry;
-use parabole_core::worker::{EmbedPlay, SeriesCtx, Track};
+use crate::model::{MediaKind, PlayRequest};
+use crate::player::retry;
+use crate::worker::{EmbedPlay, SeriesCtx, Track};
 use std::time::{Duration, Instant};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
@@ -40,6 +41,7 @@ pub struct Session {
     pub known: Option<(f64, f64)>,
     pub series: Option<SeriesCtx>,
     pub autonext: Option<AutoNext>,
+    #[cfg(feature = "embedded-mpv")]
     pub memory: TrackMemory,
     pub opened_at: Instant,
     /// Time to the first decoded position; measured once per session.
@@ -63,6 +65,7 @@ impl Session {
             known: None,
             series: play.series,
             autonext: None,
+            #[cfg(feature = "embedded-mpv")]
             memory: TrackMemory::default(),
             opened_at: Instant::now(),
             startup_ms: None,
