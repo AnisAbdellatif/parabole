@@ -2,25 +2,13 @@
 use super::super::PlayerApi;
 use super::super::StreamItem;
 use super::super::state::{SlintApp, with_app};
-use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::model::StreamRow;
+use parabole_core::playback::carousel::{indices, pane_rows, position_of};
+use parabole_core::text::initials;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
-use std::ops::Range;
 use std::time::Duration;
 
 const OPEN_FOR: Duration = Duration::from_secs(2);
-/// Rows shown on each side of the current one.
-const SPAN: isize = 2;
-/// Rows the docked pane lists on each side of the playing one.
-const PANE_SPAN: usize = 25;
-
-fn initials(name: &str) -> String {
-    name.split_whitespace()
-        .take(2)
-        .filter_map(|w| w.chars().next())
-        .flat_map(char::to_uppercase)
-        .collect()
-}
-
 fn item(a: &SlintApp, r: &StreamRow, current: bool) -> StreamItem {
     let logo = r
         .logo
@@ -43,12 +31,9 @@ pub fn show(a: &mut SlintApp, center: usize) {
     if n == 0 {
         return;
     }
-    let items: Vec<StreamItem> = (-SPAN..=SPAN)
-        .filter(|d| n > 2 * d.abs())
-        .filter_map(|d| {
-            let i = (center as isize + d).rem_euclid(n) as usize;
-            a.streams.row(i).map(|r| item(a, &r, d == 0))
-        })
+    let items: Vec<StreamItem> = indices(center, n as usize)
+        .into_iter()
+        .filter_map(|(i, current)| a.streams.row(i).map(|r| item(a, &r, current)))
         .collect();
     a.player.zap_items.set_vec(items);
     set_open(a, true);
@@ -60,9 +45,7 @@ pub fn show(a: &mut SlintApp, center: usize) {
 }
 
 pub fn show_id(a: &mut SlintApp, stream_id: i64) {
-    let at =
-        (0..a.streams.row_count()).find(|&i| a.streams.row(i).is_some_and(|r| r.id == stream_id));
-    if let Some(i) = at {
+    if let Some(i) = position_of(stream_id, a.streams.row_count(), |i| a.streams.row(i)) {
         show(a, i);
     }
 }
@@ -85,11 +68,6 @@ fn set_open(a: &SlintApp, open: bool) {
     }
 }
 
-/// List rows around `center` for the pane: up to `PANE_SPAN` each side, no wrap.
-fn pane_window(center: usize, n: usize) -> Range<usize> {
-    center.saturating_sub(PANE_SPAN)..(center + PANE_SPAN + 1).min(n)
-}
-
 /// Rebuilds the docked pane's channel list around the playing row; empty unless live.
 pub fn fill_pane(a: &mut SlintApp) {
     let playing = a
@@ -98,42 +76,17 @@ pub fn fill_pane(a: &mut SlintApp) {
         .as_ref()
         .filter(|s| s.is_live())
         .and_then(|s| s.stream_id);
-    let n = a.streams.row_count();
-    let rows: Vec<StreamRow> = playing
-        .and_then(|id| (0..n).find(|&i| a.streams.row(i).is_some_and(|r| r.id == id)))
-        .map(|c| {
-            pane_window(c, n)
-                .filter_map(|i| a.streams.row(i))
-                .filter(|r| r.media != MediaKind::Series)
-                .collect()
-        })
-        .unwrap_or_default();
+    let pane = pane_rows(playing, a.streams.row_count(), |i| a.streams.row(i));
+    let rows = pane.rows;
     let items: Vec<StreamItem> = rows
         .iter()
         .map(|r| item(a, r, Some(r.id) == playing))
         .collect();
-    let current = rows
-        .iter()
-        .position(|r| Some(r.id) == playing)
-        .map_or(-1, |p| p as i32);
     a.player.pane_ids = rows.iter().map(|r| r.id).collect();
     if let Some(w) = a.win.upgrade() {
         let api = w.global::<PlayerApi>();
         // a fresh model each time, so the pane's `changed items` re-centres the list
         api.set_pane_items(ModelRc::new(VecModel::from(items)));
-        api.set_pane_current(current);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pane_window_caps_each_side() {
-        assert_eq!(pane_window(100, 500), 75..126);
-        assert_eq!(pane_window(3, 500), 0..29);
-        assert_eq!(pane_window(98, 100), 73..100);
-        assert_eq!(pane_window(0, 1), 0..1);
+        api.set_pane_current(pane.current);
     }
 }

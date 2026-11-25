@@ -2,6 +2,7 @@
 use super::super::state::{SlintApp, with_app};
 use super::super::{AppWindow, PlayerApi};
 use super::{pip, playback, sync};
+use parabole_core::playback::keys::{seek_from_frac, volume_from_frac};
 use parabole_core::player::TrackKind;
 use slint::ComponentHandle;
 use std::rc::Rc;
@@ -9,8 +10,6 @@ use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(50);
 const FULLSCREEN_EXIT_CAP: Duration = Duration::from_millis(1500);
-/// Volume slider range.
-const VOL_MAX: f64 = 130.0;
 
 pub fn connect(win: &AppWindow) {
     let api = win.global::<PlayerApi>();
@@ -28,14 +27,14 @@ pub fn connect(win: &AppWindow) {
             if let Some(c) = a.player.core.as_ref()
                 && let Some(d) = c.state().duration
             {
-                c.seek_to(f64::from(frac.clamp(0.0, 1.0)) * d);
+                c.seek_to(seek_from_frac(frac, d));
             }
         });
     });
     api.on_set_volume(|frac| {
         with_app(|a| {
             if let Some(c) = a.player.core.as_mut() {
-                c.set_volume(f64::from(frac.clamp(0.0, 1.0)) * VOL_MAX);
+                c.set_volume(volume_from_frac(frac));
             }
             sync::push(a);
         });

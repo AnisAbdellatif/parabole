@@ -20,9 +20,41 @@ pub fn ago_secs(secs: i64) -> String {
     }
 }
 
+/// Playback clock: "1:05", or "1:02:05" from one hour; negative counts as 0.
+pub fn fmt_time(seconds: f64) -> String {
+    let s = seconds.max(0.0) as u64;
+    match s / 3600 {
+        0 => format!("{}:{:02}", s / 60, s % 60),
+        h => format!("{h}:{:02}:{:02}", s / 60 % 60, s % 60),
+    }
+}
+
+/// Up to two capitalised initials of the first two words, for logo-less channels.
+pub fn initials(name: &str) -> String {
+    name.split_whitespace()
+        .take(2)
+        .filter_map(|w| w.chars().next())
+        .flat_map(char::to_uppercase)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fmt_time_minutes_and_hours() {
+        assert_eq!(fmt_time(65.4), "1:05");
+        assert_eq!(fmt_time(3725.0), "1:02:05");
+        assert_eq!(fmt_time(-3.0), "0:00");
+    }
+
+    #[test]
+    fn initials_take_two_words() {
+        assert_eq!(initials("bbc one hd"), "BO");
+        assert_eq!(initials("CNN"), "C");
+        assert_eq!(initials(""), "");
+    }
 
     #[test]
     fn refreshed_ago_steps() {

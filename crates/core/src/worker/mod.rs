@@ -190,6 +190,11 @@ impl Handle {
     pub fn send(&self, cmd: Command) {
         let _ = self.tx.send(cmd);
     }
+
+    /// Background scans wait while the embedded player is running.
+    pub fn set_embedded_playing(&self, on: bool) {
+        self.scan.embedded_playing.store(on, Ordering::Relaxed);
+    }
 }
 
 pub fn spawn(db_path: PathBuf, repaint: Repaint) -> Result<Handle> {

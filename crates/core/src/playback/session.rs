@@ -4,7 +4,7 @@ use super::scrobble::Scrobble;
 use super::track_memory::TrackMemory;
 use crate::model::{MediaKind, PlayRequest};
 use crate::player::retry;
-use crate::worker::{EmbedPlay, SeriesCtx, Track};
+use crate::worker::{Command, EmbedPlay, SeriesCtx, Track};
 use std::time::{Duration, Instant};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
@@ -93,6 +93,44 @@ impl Session {
     pub fn is_live(&self) -> bool {
         self.req.media == MediaKind::Live
     }
+
+    /// Resume point to store for a VOD session; marks the save time.
+    pub fn save_position(&mut self) -> Option<Command> {
+        if self.is_live() {
+            return None;
+        }
+        let (track, (position_s, duration_s)) = self.track.clone().zip(self.known)?;
+        self.last_save = Instant::now();
+        Some(Command::SavePosition {
+            track,
+            position_s,
+            duration_s,
+        })
+    }
+
+    pub fn autonext_due(&self, now: Instant) -> bool {
+        self.autonext.as_ref().is_some_and(|n| now >= n.deadline)
+    }
+
+    /// Resolves the countdown: `play_now` false cancels. None when no countdown was running.
+    pub fn autonext_choice(&mut self, play_now: bool) -> Option<NextChoice> {
+        let next = self.autonext.take()?;
+        let cmd = play_now
+            .then(|| {
+                let (series, track) = self.series.as_ref().zip(self.track.as_ref())?;
+                series.play_command(track.profile, track.source, &next.episode_id)
+            })
+            .flatten();
+        Some(cmd.map_or(NextChoice::Stop, |c| NextChoice::Play(Box::new(c))))
+    }
+}
+
+/// How an "up next" countdown ended.
+#[derive(Debug)]
+pub enum NextChoice {
+    Play(Box<Command>),
+    /// Cancelled, or the episode could not be resolved: the player stops.
+    Stop,
 }
 
 #[cfg(test)]

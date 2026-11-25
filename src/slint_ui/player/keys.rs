@@ -1,16 +1,18 @@
-//! `PlayerApi.key`, ported from `ui/player/keys.rs` and `zap.rs`.
+//! `PlayerApi.key`: parses Slint keys into core `PlayerKey`s and runs the `KeyAction`s.
+use super::super::push::MOD_LABEL;
 use super::super::state::{SlintApp, with_app};
 use super::super::{Core, KeyHint, PlayerApi};
 use super::{carousel, controls, playback};
-use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::model::StreamRow;
+use parabole_core::playback::carousel::position_of;
+use parabole_core::playback::keys::{
+    self, KeyAction, KeyCtx, PlayerKey, map_key, seek_target, volume_target,
+};
 use parabole_core::player::PlayerKind;
 use parabole_core::worker::Command;
 use slint::platform::Key;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::time::Instant;
-
-const SEEK_S: f64 = 10.0;
-const VOL_STEP: f64 = 5.0;
 
 /// The parts of a Slint `KeyEvent` this module reads.
 struct Pressed {
@@ -39,51 +41,44 @@ pub fn connect(win: &super::super::AppWindow) {
     });
 }
 
-/// Shortcut help rows; keep in step with `handle_keys`.
-fn help(live: bool) -> Vec<KeyHint> {
-    let cmd = if cfg!(target_os = "macos") {
-        "⌘"
-    } else {
-        "Ctrl+"
-    };
-    let mut rows = vec![
-        ("Space".to_string(), "Play / pause".to_string()),
-        ("↑ ↓".into(), format!("Volume ±{VOL_STEP}")),
-        ("M".into(), "Mute".into()),
-        ("F".into(), "Fullscreen".into()),
-        ("P".into(), "Mini player".into()),
-        ("I".into(), "Stats".into()),
-        ("Esc".into(), "Leave fullscreen / mini".into()),
-    ];
-    if live {
-        rows.extend([
-            ("PgUp PgDn".into(), "Channel up / down".into()),
-            (format!("{cmd}↑ {cmd}↓"), "Channel up / down".into()),
-            ("0–9 Enter".into(), "Channel by number".into()),
-            ("L".into(), "Previous channel".into()),
-            (format!("{cmd}L"), "Go live".into()),
-        ]);
-    } else {
-        rows.insert(1, ("← →".into(), format!("Seek ±{SEEK_S} s")));
-    }
-    rows.into_iter()
-        .map(|(keys, action)| KeyHint {
-            keys: keys.into(),
-            action: action.into(),
-        })
-        .collect()
-}
-
 pub fn push_help(a: &SlintApp) {
     let live = a.player.session.as_ref().is_some_and(|s| s.is_live());
     if let Some(w) = a.win.upgrade() {
-        let rows = ModelRc::new(VecModel::from(help(live)));
-        w.global::<PlayerApi>().set_help_keys(rows);
+        let rows: Vec<KeyHint> = keys::help(live, MOD_LABEL)
+            .into_iter()
+            .map(|r| KeyHint {
+                keys: r.keys.into(),
+                action: r.action.into(),
+            })
+            .collect();
+        w.global::<PlayerApi>()
+            .set_help_keys(ModelRc::new(VecModel::from(rows)));
     }
 }
 
-fn is(e: &Pressed, k: Key) -> bool {
-    e.text == char::from(k).to_string()
+fn parse(text: &str) -> Option<PlayerKey> {
+    let named = [
+        (Key::UpArrow, PlayerKey::Up),
+        (Key::DownArrow, PlayerKey::Down),
+        (Key::LeftArrow, PlayerKey::Left),
+        (Key::RightArrow, PlayerKey::Right),
+        (Key::PageUp, PlayerKey::PageUp),
+        (Key::PageDown, PlayerKey::PageDown),
+        (Key::Escape, PlayerKey::Escape),
+        (Key::Return, PlayerKey::Return),
+        (Key::Backspace, PlayerKey::Backspace),
+    ];
+    if let Some((_, key)) = named
+        .iter()
+        .find(|(k, _)| text == char::from(*k).to_string())
+    {
+        return Some(*key);
+    }
+    let mut chars = text.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => Some(PlayerKey::Char(c)),
+        _ => None,
+    }
 }
 
 fn play_embedded(a: &mut SlintApp, stream_id: i64) {
@@ -97,13 +92,7 @@ fn play_embedded(a: &mut SlintApp, stream_id: i64) {
 /// Next row `step` away from the playing one in the current list (wraps, skips series rows).
 fn neighbor_row(a: &SlintApp, step: isize) -> Option<(usize, StreamRow)> {
     let playing = a.player.session.as_ref()?.stream_id?;
-    let n = a.streams.row_count() as isize;
-    let at =
-        (0..n as usize).position(|i| a.streams.row(i).is_some_and(|r| r.id == playing))? as isize;
-    (1..=n)
-        .map(|d| (at + step * d).rem_euclid(n) as usize)
-        .filter_map(|i| a.streams.row(i).map(|r| (i, r)))
-        .find(|(_, r)| r.media != MediaKind::Series)
+    keys::neighbor_row(playing, step, a.streams.row_count(), |i| a.streams.row(i))
 }
 
 fn select_row(a: &SlintApp, i: usize) {
@@ -126,31 +115,15 @@ fn zap(a: &mut SlintApp, step: isize) {
 }
 
 fn zap_to_id(a: &mut SlintApp, stream_id: i64) {
-    let at =
-        (0..a.streams.row_count()).find(|&i| a.streams.row(i).is_some_and(|r| r.id == stream_id));
+    let at = position_of(stream_id, a.streams.row_count(), |i| a.streams.row(i));
     match at {
         Some(i) => zap_to_row(a, i, stream_id),
         None => play_embedded(a, stream_id),
     }
 }
 
-/// Live row for channel number `n`: by its number, or by 1-based position when no row has one.
-fn row_for_number(a: &SlintApp, n: i64) -> Option<(usize, StreamRow)> {
-    let count = a.streams.row_count();
-    let numbered = (0..count).any(|i| a.streams.row(i).is_some_and(|r| r.num.is_some()));
-    let at = if numbered {
-        (0..count).find(|&i| a.streams.row(i).is_some_and(|r| r.num == Some(n)))?
-    } else {
-        usize::try_from(n.checked_sub(1)?).ok()?
-    };
-    a.streams
-        .row(at)
-        .filter(|r| r.media == MediaKind::Live)
-        .map(|r| (at, r))
-}
-
 pub fn zap_to_number(a: &mut SlintApp, n: i64) {
-    match row_for_number(a, n) {
+    match keys::row_for_number(n, a.streams.row_count(), |i| a.streams.row(i)) {
         Some((i, row)) => zap_to_row(a, i, row.id),
         None => a.toast(format!("No live channel {n}")),
     }
@@ -160,13 +133,13 @@ fn seek_by(a: &SlintApp, delta: f64) {
     if let Some(c) = a.player.core.as_ref()
         && let (Some(pos), Some(dur)) = (c.state().time_pos, c.state().duration)
     {
-        c.seek_to((pos + delta).clamp(0.0, dur));
+        c.seek_to(seek_target(pos, dur, delta));
     }
 }
 
 fn volume_by(a: &mut SlintApp, delta: f64) {
     if let Some(c) = a.player.core.as_mut() {
-        let v = (c.state().volume + delta).clamp(0.0, 130.0);
+        let v = volume_target(c.state().volume, delta);
         c.set_volume(v);
     }
 }
@@ -178,86 +151,58 @@ fn handle(a: &mut SlintApp, e: &Pressed) -> bool {
     if a.player.session.is_none() {
         return false;
     }
-    let api = w.global::<PlayerApi>();
-    let focused = a.player.fullscreen || a.player.mini || api.get_hover();
-    let handled = handle_keys(a, e, focused, e.cmd);
-    if handled {
-        super::sync::push(a);
-    }
-    handled
+    let Some(key) = parse(&e.text) else {
+        return false;
+    };
+    let ctx = KeyCtx {
+        cmd: e.cmd,
+        focused: a.player.fullscreen || a.player.mini || w.global::<PlayerApi>().get_hover(),
+        fullscreen: a.player.fullscreen,
+        mini: a.player.mini,
+        typing_number: a.player.zap.text().is_some(),
+        has_prev_channel: a.player.prev_stream.is_some(),
+    };
+    let Some(action) = map_key(&ctx, key) else {
+        return false;
+    };
+    run(a, action);
+    super::sync::push(a);
+    true
 }
 
-fn handle_keys(a: &mut SlintApp, e: &Pressed, focused: bool, cmd: bool) -> bool {
-    let text = e.text.as_str();
-    if cmd && is(e, Key::UpArrow) || focused && is(e, Key::PageUp) {
-        zap(a, -1);
-        return true;
-    }
-    if cmd && is(e, Key::DownArrow) || focused && is(e, Key::PageDown) {
-        zap(a, 1);
-        return true;
-    }
-    if cmd && text.eq_ignore_ascii_case("l") {
-        playback::go_live(a);
-        return true;
-    }
-    if cmd {
-        return false;
-    }
-    if focused && text.len() == 1 && text.as_bytes()[0].is_ascii_digit() {
-        a.player
-            .zap
-            .push(text.chars().next().unwrap_or('0'), Instant::now());
-        carousel::show_playing(a);
-        return true;
-    }
-    if a.player.zap.text().is_some() {
-        if is(e, Key::Escape) {
-            a.player.zap.cancel();
-            return true;
+fn run(a: &mut SlintApp, action: KeyAction) {
+    match action {
+        KeyAction::Zap(step) => zap(a, step),
+        KeyAction::GoLive => playback::go_live(a),
+        KeyAction::ZapDigit(c) => {
+            a.player.zap.push(c, Instant::now());
+            carousel::show_playing(a);
         }
-        if is(e, Key::Return) {
+        KeyAction::ZapCancel => a.player.zap.cancel(),
+        KeyAction::ZapCommit => {
             if let Some(n) = a.player.zap.take() {
                 zap_to_number(a, n);
             }
-            return true;
         }
-    }
-    if is(e, Key::Backspace) || text.eq_ignore_ascii_case("l") {
-        if let Some(prev) = a.player.prev_stream {
-            carousel::show_id(a, prev);
-            play_embedded(a, prev);
-            return true;
+        KeyAction::PrevChannel => {
+            if let Some(prev) = a.player.prev_stream {
+                carousel::show_id(a, prev);
+                play_embedded(a, prev);
+            }
         }
-        return false;
-    }
-    if is(e, Key::Escape) && (a.player.fullscreen || a.player.mini) {
-        if a.player.fullscreen {
-            controls::set_fullscreen(a, false);
-        } else {
-            controls::set_mini(a, false);
-        }
-        return true;
-    }
-    if !focused {
-        return false;
-    }
-    match text {
-        " " => {
+        KeyAction::LeaveFullscreen => controls::set_fullscreen(a, false),
+        KeyAction::LeaveMini => controls::set_mini(a, false),
+        KeyAction::TogglePause => {
             if let Some(c) = a.player.core.as_mut() {
                 let paused = c.state().paused;
                 c.set_paused(!paused);
             }
         }
-        "m" | "M" => controls::toggle_mute(a),
-        "p" | "P" => controls::toggle_mini(a),
-        "i" | "I" => controls::toggle_stats(a),
-        "f" | "F" if !a.player.mini => controls::toggle_fullscreen(a),
-        _ if is(e, Key::LeftArrow) => seek_by(a, -SEEK_S),
-        _ if is(e, Key::RightArrow) => seek_by(a, SEEK_S),
-        _ if is(e, Key::UpArrow) => volume_by(a, VOL_STEP),
-        _ if is(e, Key::DownArrow) => volume_by(a, -VOL_STEP),
-        _ => return false,
+        KeyAction::ToggleMute => controls::toggle_mute(a),
+        KeyAction::ToggleMini => controls::toggle_mini(a),
+        KeyAction::ToggleStats => controls::toggle_stats(a),
+        KeyAction::ToggleFullscreen => controls::toggle_fullscreen(a),
+        KeyAction::Seek(delta) => seek_by(a, delta),
+        KeyAction::Volume(delta) => volume_by(a, delta),
     }
-    true
 }

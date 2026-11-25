@@ -10,6 +10,7 @@ mod video;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, StreamItem, TrackItem};
+use parabole_core::playback::lifecycle::{Route, route};
 use parabole_core::playback::session::Session;
 use parabole_core::playback::zap::ZapBuffer;
 use parabole_core::player::embed::MpvCore;
@@ -111,16 +112,14 @@ pub fn stop_all(a: &mut SlintApp) {
 
 /// Sees every worker event first; return it to let the next area and core handle it too.
 pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
-    match ev {
-        Event::PlayEmbedded(play) => playback::on_embed_play(a, *play),
-        // an external player took over
-        Event::Playing { .. } if a.player.session.is_some() => {
+    match route(ev, a.player.session.is_some()) {
+        Route::Embed(play) => playback::on_embed_play(a, *play),
+        Route::StopThenPass(ev) => {
             playback::stop_embedded(a);
             return Some(ev);
         }
-        // the external player stopping must not clear the embedded session's status
-        Event::PlayerStopped if a.player.session.is_some() => {}
-        other => return Some(other),
+        Route::Swallow => {}
+        Route::Pass(ev) => return Some(ev),
     }
     None
 }
