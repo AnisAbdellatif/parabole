@@ -1,7 +1,7 @@
 //! Group actions (ports `ui/group_actions.rs`).
-use crate::model::{SourceId, StreamRow};
 use crate::slint_ui::BrowseApi;
 use crate::slint_ui::state::{Sel, SlintApp};
+use parabole_core::model::{SourceId, StreamRow};
 use slint::ComponentHandle;
 use std::time::Duration;
 

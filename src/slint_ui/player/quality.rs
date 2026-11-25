@@ -1,9 +1,9 @@
 //! Records the measured quality of live streams played in the embedded player.
 use super::session::{STABLE_AFTER_S, Session};
-use crate::model::{MediaKind, Quality};
-use crate::player::embed::MpvCore;
 use crate::slint_ui::writer::Writer;
-use crate::worker::Track;
+use parabole_core::model::{MediaKind, Quality};
+use parabole_core::player::embed::MpvCore;
+use parabole_core::worker::Track;
 
 fn live_track(s: &Session) -> Option<&Track> {
     s.track.as_ref().filter(|t| t.media == MediaKind::Live)

@@ -1,6 +1,6 @@
 //! Pure text/number helpers for guide data.
-use crate::model::{NowNext, Programme};
 use chrono::{Local, TimeZone};
+use parabole_core::model::{NowNext, Programme};
 
 pub fn now_secs() -> i64 {
     std::time::SystemTime::now()

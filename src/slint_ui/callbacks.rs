@@ -1,7 +1,7 @@
 //! Core callbacks -> app logic. Every handler borrows the app through `with_app`.
 use super::state::{Sel, SlintApp, with_app};
 use super::{AppWindow, Core};
-use crate::model::MediaKind;
+use parabole_core::model::MediaKind;
 use slint::ComponentHandle;
 use std::time::Duration;
 

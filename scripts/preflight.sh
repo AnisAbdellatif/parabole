@@ -9,10 +9,10 @@ bad() { echo "FAIL: $*"; fail=1; }
 
 step "cargo (same commands as ci.yml)"
 cargo fmt --all --check || bad "cargo fmt (run: cargo fmt)"
-cargo clippy --all-targets -- -D warnings || bad "clippy"
-cargo clippy --all-targets --no-default-features -- -D warnings || bad "clippy --no-default-features"
-cargo test || bad "tests"
-cargo test --no-default-features || bad "tests --no-default-features"
+cargo clippy --workspace --all-targets -- -D warnings || bad "clippy"
+cargo clippy --workspace --all-targets --no-default-features -- -D warnings || bad "clippy --no-default-features"
+cargo test --workspace || bad "tests"
+cargo test --workspace --no-default-features || bad "tests --no-default-features"
 
 step "release scripts"
 ./scripts/check-packaging.sh || bad "packaging checks"

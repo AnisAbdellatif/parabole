@@ -1,5 +1,5 @@
 //! What the palette can list and run.
-use crate::model::{MediaKind, Profile, SourceId, StreamRow};
+use parabole_core::model::{MediaKind, Profile, SourceId, StreamRow};
 
 #[derive(Clone, Debug)]
 pub enum Action {

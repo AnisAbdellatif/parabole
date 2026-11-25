@@ -1,4 +1,4 @@
-use crate::model::StreamRow;
+use parabole_core::model::StreamRow;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SortMode {
@@ -47,7 +47,7 @@ impl SortMode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::MediaKind;
+    use parabole_core::model::MediaKind;
 
     fn row(name: &str, num: Option<i64>) -> StreamRow {
         StreamRow {

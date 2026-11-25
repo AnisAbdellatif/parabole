@@ -1,8 +1,8 @@
 //! Reports embedded playback to Trakt: start, pause/resume and stop with the watched share.
 use super::session::Session;
-use crate::model::MediaKind;
-use crate::trakt::scrobble::Action;
-use crate::worker::{Command, Handle};
+use parabole_core::model::MediaKind;
+use parabole_core::trakt::scrobble::Action;
+use parabole_core::worker::{Command, Handle};
 
 #[derive(Default)]
 pub struct Scrobble {
@@ -37,7 +37,7 @@ fn command(s: &Session, action: Action, progress: f32) -> Option<Command> {
         MediaKind::Series => {
             let ctx = s.series.as_ref()?;
             let id = track.key.strip_prefix("ep:")?;
-            let (season, ep) = crate::episodes::find(&ctx.seasons, id)?;
+            let (season, ep) = parabole_core::episodes::find(&ctx.seasons, id)?;
             (
                 Some(ctx.key.clone()),
                 Some((season.number, ep.episode_num?)),

@@ -1,9 +1,9 @@
 //! Edit mode: categories and groups (ports `ui/edit_mode.rs`, `ui/edit_toolbar.rs`,
 //! `ui/edit_groups.rs`, `ui/hide_new.rs`). Drag reorder is shortcut to move-up/down buttons.
 use super::groups;
-use crate::model::SourceId;
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, EditCat, EditGroup};
+use parabole_core::model::SourceId;
 use slint::ComponentHandle;
 
 impl SlintApp {

@@ -1,8 +1,8 @@
 //! Trakt row of the Services tab: sign-in by code, disconnect, "report what I watch".
 use super::{AppWindow, DialogApi};
 use crate::slint_ui::state::{SlintApp, with_app};
-use crate::worker::trakt::store;
-use crate::worker::{Command, TraktUpdate};
+use parabole_core::worker::trakt::store;
+use parabole_core::worker::{Command, TraktUpdate};
 use slint::ComponentHandle;
 use std::process::Command as Process;
 

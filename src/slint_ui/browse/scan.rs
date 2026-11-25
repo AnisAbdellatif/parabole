@@ -1,7 +1,7 @@
 //! Smart tab "QUALITY SCAN" sidebar section: progress header and scanner actions.
 use crate::slint_ui::SideRow;
 use crate::slint_ui::state::SlintApp;
-use crate::worker::ScanStatus;
+use parabole_core::worker::ScanStatus;
 use std::sync::atomic::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 

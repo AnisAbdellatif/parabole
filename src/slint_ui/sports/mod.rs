@@ -5,10 +5,10 @@ mod rows;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, BrowseApi, Core, SportsApi};
-use crate::model::{Match, MatchStatus, ProviderStatus};
-use crate::sports::registry::{SPORTS, Sport};
-use crate::worker::sports_settings::SportsSettings;
-use crate::worker::{Command, Event};
+use parabole_core::model::{Match, MatchStatus, ProviderStatus};
+use parabole_core::sports::registry::{SPORTS, Sport};
+use parabole_core::worker::sports_settings::SportsSettings;
+use parabole_core::worker::{Command, Event};
 use push::push;
 use slint::{ComponentHandle, Model};
 use std::time::Duration;

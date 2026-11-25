@@ -1,11 +1,11 @@
 //! Remembers the audio/subtitle language picked for a stream and restores it on the next load.
 use super::session::Session;
-use crate::db::Db;
-use crate::db::track_prefs::{LangKind, TrackLangs};
-use crate::player::embed::MpvCore;
-use crate::player::{TrackInfo, TrackKind};
 use crate::slint_ui::writer::Writer;
-use crate::worker::Track;
+use parabole_core::db::Db;
+use parabole_core::db::track_prefs::{LangKind, TrackLangs};
+use parabole_core::player::embed::MpvCore;
+use parabole_core::player::{TrackInfo, TrackKind};
+use parabole_core::worker::Track;
 use std::time::{Duration, Instant};
 
 /// mpv needs a moment to reflect our own track selection; changes seen before then are not the user's.

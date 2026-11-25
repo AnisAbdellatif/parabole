@@ -1,7 +1,7 @@
 //! Which matches the Sports list shows, and in what order: one day at a time, grouped by competition.
-use crate::model::{Match, MatchStatus};
-use crate::sports::merge;
 use chrono::{DateTime, NaiveDate, TimeZone};
+use parabole_core::model::{Match, MatchStatus};
+use parabole_core::sports::merge;
 
 pub const LAST_DAY: i64 = 7;
 

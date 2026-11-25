@@ -1,11 +1,11 @@
 //! Messages for views with nothing to show (ports `ui/empty_state.rs`).
 use super::groups::request_dialog;
-use crate::model::{MediaKind, Source};
 use crate::slint_ui::callbacks::clear_search;
 use crate::slint_ui::push::MOD_LABEL;
 use crate::slint_ui::state::{Sel, SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi};
-use crate::worker::Command;
+use parabole_core::model::{MediaKind, Source};
+use parabole_core::worker::Command;
 use slint::ComponentHandle;
 
 #[derive(Clone, Copy)]

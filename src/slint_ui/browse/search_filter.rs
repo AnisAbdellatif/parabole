@@ -1,5 +1,5 @@
 //! Search chips (media kind, source) and how they resolve against the tab and top-bar source.
-use crate::model::{MediaKind, SourceId};
+use parabole_core::model::{MediaKind, SourceId};
 
 /// `None` = follow the current tab / top-bar source; `Some(x)` = chip override (`x: None` = all).
 #[derive(Default)]

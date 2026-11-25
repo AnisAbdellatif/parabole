@@ -1,10 +1,10 @@
 //! Series page: seasons, episodes, watched marks (ports `ui/series_view.rs`).
 use super::details;
-use crate::db::progress::{Watch, classify};
-use crate::model::{MediaKind, Season, SourceId, SourceKind, StreamRow};
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, EpisodeItem, MenuEntry};
-use crate::worker::{Command, SeriesCtx, episode_key};
+use parabole_core::db::progress::{Watch, classify};
+use parabole_core::model::{MediaKind, Season, SourceId, SourceKind, StreamRow};
+use parabole_core::worker::{Command, SeriesCtx, episode_key};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -131,9 +131,9 @@ fn toggle_watched(a: &mut SlintApp, episode_id: &str, watched: bool) {
     };
     let profile = a.profile();
     let key = episode_key(episode_id);
-    let label = crate::episodes::find(&ctx.seasons, episode_id)
-        .map_or_else(String::new, |(s, e)| crate::episodes::label(s, e));
-    let trakt = crate::episodes::find(&ctx.seasons, episode_id)
+    let label = parabole_core::episodes::find(&ctx.seasons, episode_id)
+        .map_or_else(String::new, |(s, e)| parabole_core::episodes::label(s, e));
+    let trakt = parabole_core::episodes::find(&ctx.seasons, episode_id)
         .and_then(|(season, ep)| Some((season.number, ep.episode_num?)));
     let series_key = ctx.key.clone();
     a.write_with(

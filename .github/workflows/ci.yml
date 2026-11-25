@@ -72,13 +72,13 @@ jobs:
           Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64'
           ./packaging/windows-mpv.ps1
 
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
       # shared code is OS-independent; the no-UI build only needs checking once
       - if: runner.os == 'Linux'
-        run: cargo clippy --all-targets --no-default-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
       - if: runner.os == 'Linux'
-        run: cargo test --no-default-features
+        run: cargo test --workspace --no-default-features
 
   actionlint:
     runs-on: ubuntu-24.04

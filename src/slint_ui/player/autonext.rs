@@ -14,10 +14,10 @@ pub struct AutoNext {
 pub(crate) fn find_next(s: &Session) -> Option<AutoNext> {
     let ctx = s.series.as_ref()?;
     let id = s.track.as_ref()?.key.strip_prefix("ep:")?;
-    let (season, ep) = crate::episodes::next(&ctx.seasons, id)?;
+    let (season, ep) = parabole_core::episodes::next(&ctx.seasons, id)?;
     Some(AutoNext {
         episode_id: ep.id.clone(),
-        label: crate::episodes::label(season, ep),
+        label: parabole_core::episodes::label(season, ep),
         deadline: Instant::now() + COUNTDOWN,
     })
 }

@@ -1,10 +1,9 @@
-//! In-app player: libmpv with the OpenGL render API, drawn into the Slint window.
+//! In-app player: libmpv with the OpenGL render API, drawn into the host window.
 //! libmpv and its GL state live on the UI thread; the worker never touches this.
 
 mod commands;
 mod core;
 mod events;
-pub(crate) mod render;
 mod stats;
 
 pub use self::core::MpvCore;

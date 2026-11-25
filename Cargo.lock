@@ -3447,7 +3447,6 @@ dependencies = [
  "arboard",
  "chrono",
  "directories",
- "flate2",
  "glow",
  "i-slint-backend-testing",
  "image",
@@ -3456,10 +3455,8 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
- "quick-xml",
- "reqwest",
+ "parabole-core",
  "rfd",
- "rusqlite",
  "serde",
  "serde_json",
  "shlex 2.0.1",
@@ -3467,6 +3464,24 @@ dependencies = [
  "slint-build",
  "url",
  "winresource",
+]
+
+[[package]]
+name = "parabole-core"
+version = "0.2.1"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "directories",
+ "flate2",
+ "libmpv2",
+ "quick-xml",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "shlex 2.0.1",
+ "url",
 ]
 
 [[package]]

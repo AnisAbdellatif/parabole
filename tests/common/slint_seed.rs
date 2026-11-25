@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 //! Scratch library and environment isolation shared by the Slint UI test binaries.
-use parabole::db::Db;
-use parabole::model::{Quality, Source, SourceKind};
-use parabole::sources::m3u;
+use parabole_core::db::Db;
+use parabole_core::model::{Quality, Source, SourceKind};
+use parabole_core::sources::m3u;
 use std::path::{Path, PathBuf};
 
 const FIXTURE: &[u8] = include_bytes!("../fixtures/slint-ui.m3u");

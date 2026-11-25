@@ -2,11 +2,11 @@
 use super::DialogApi;
 use super::source_form::Fields;
 use super::ua_preset::{PRESETS, is_custom};
-use crate::model::SourceKind;
 use crate::slint_ui::SourceRow;
 use crate::slint_ui::state::SlintApp;
-use crate::sources::xtream::{AccountInfo, Expiry, format_date};
-use crate::worker::{Command, auto_refresh};
+use parabole_core::model::SourceKind;
+use parabole_core::sources::xtream::{AccountInfo, Expiry, format_date};
+use parabole_core::worker::{Command, auto_refresh};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::time::{SystemTime, UNIX_EPOCH};
 

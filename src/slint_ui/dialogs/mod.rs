@@ -13,8 +13,8 @@ mod ua_preset;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, DialogApi};
-use crate::model::{ProfileId, SourceId};
-use crate::worker::Event;
+use parabole_core::model::{ProfileId, SourceId};
+use parabole_core::worker::Event;
 use slint::ComponentHandle;
 use std::collections::HashSet;
 use std::time::Duration;

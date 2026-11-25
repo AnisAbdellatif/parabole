@@ -4,7 +4,7 @@ CI runs macOS, Linux and Windows. Anything you can fail locally, fail locally. D
 
 ## 1. Run the script
 `./scripts/preflight.sh` (add the tag, e.g. `./scripts/preflight.sh v0.1.2`, when about to tag). Commit first: it requires a clean tree. It runs, in order:
-- the five CI cargo commands (fmt, clippy and test, each with default features and `--no-default-features`);
+- the five CI cargo commands (fmt, clippy and test, all `--workspace`, each with default features and `--no-default-features`);
 - `scripts/check-packaging.sh` (release scripts: syntax under their shebang shell, shellcheck, executable bits, referenced files exist) and `actionlint`;
 - `Cargo.toml` vs `Cargo.lock` version, clean working tree, secrets grep on the diff;
 - with a tag: tag == `Cargo.toml` version, HEAD message has no `[skip ci]`, tag not already on origin, green CI on HEAD.

@@ -1,7 +1,7 @@
 //! Copies app state into the `Core` global's properties.
 use super::Core;
 use super::state::{Sel, SlintApp};
-use crate::model::StreamRow;
+use parabole_core::model::StreamRow;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 /// Shortcut modifier prefix shown in labels: `MOD_LABEL` + "F".
@@ -92,7 +92,7 @@ impl SlintApp {
                     .find(|c| c.source_id == *s && c.key == *k)
                     .map(|c| c.name.clone())
                     .unwrap_or_default(),
-                Some(Sel::Quality(b)) => crate::smart::Bucket::from_index(*b)
+                Some(Sel::Quality(b)) => parabole_core::smart::Bucket::from_index(*b)
                     .map_or("", |b| b.label())
                     .into(),
                 None => String::new(),

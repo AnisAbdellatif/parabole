@@ -2,7 +2,7 @@
 use super::guide::{self, Open};
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi};
-use crate::worker::Command;
+use parabole_core::worker::Command;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 const MIN_CHARS: usize = 2;

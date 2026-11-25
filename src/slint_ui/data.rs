@@ -1,9 +1,9 @@
 //! DB reloads, mirroring `ui/data.rs`.
 use super::ToastItem;
 use super::state::{Sel, SlintApp, with_app};
-use crate::db::Db;
-use crate::model::{MediaKind, SourceId};
-use crate::smart::{self, Bucket, Variant};
+use parabole_core::db::Db;
+use parabole_core::model::{MediaKind, SourceId};
+use parabole_core::smart::{self, Bucket, Variant};
 use slint::Model;
 use std::time::Instant;
 

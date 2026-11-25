@@ -5,9 +5,9 @@ mod run;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, Core, PaletteApi, PaletteItem};
-use crate::model::{MediaKind, StreamRow};
-use crate::worker::{Command, Event};
 use entries::{Entry, actions, media_label};
+use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::worker::{Command, Event};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::time::Duration;
 

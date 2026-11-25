@@ -1,10 +1,10 @@
 //! Hero banner: tracks the focused row, looks up backdrop/colour/info and pushes `HeroExtra`.
 use super::details;
-use crate::db::progress::{Watch, classify};
-use crate::model::{MediaInfo, MediaKind, StreamRow};
 use crate::slint_ui::images::Size;
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, HeroExtra};
+use parabole_core::db::progress::{Watch, classify};
+use parabole_core::model::{MediaInfo, MediaKind, StreamRow};
 use slint::{ComponentHandle, Timer, TimerMode};
 use std::time::Duration;
 

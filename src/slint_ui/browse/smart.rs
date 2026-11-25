@@ -1,8 +1,8 @@
 //! Smart tab: quality-bucket sidebar, channel rows and quality badges.
-use crate::model::{MediaKind, StreamRow};
 use crate::slint_ui::state::{Sel, SlintApp};
 use crate::slint_ui::{Core, SideRow};
-use crate::smart::{Bucket, badge, quality_label};
+use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::smart::{Bucket, badge, quality_label};
 use slint::ComponentHandle;
 use std::collections::HashMap;
 

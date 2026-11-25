@@ -18,9 +18,9 @@ mod sort;
 
 use super::state::{Sel, SlintApp, with_app};
 use super::{AppWindow, BrowseApi, EditCat, EditGroup, EpisodeItem, SideRow};
-use crate::worker::Event;
 pub use filters::load_sort;
 pub use grid::GridModel;
+use parabole_core::worker::Event;
 pub use rows::{RowAction, run as row_action};
 use search_filter::SearchFilter;
 pub use series::open as open_series;

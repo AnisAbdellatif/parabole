@@ -3,7 +3,7 @@ use super::source_form::detect_paste;
 use super::ua_preset::PRESETS;
 use super::{AppWindow, DialogApi};
 use crate::slint_ui::state::with_app;
-use crate::worker::{Command, auto_refresh};
+use parabole_core::worker::{Command, auto_refresh};
 use slint::ComponentHandle;
 
 use super::sources::{CUSTOM_UA, reset_form};

@@ -1,8 +1,6 @@
 //! mpv rendered into a GL texture that Slint's femtovg renderer draws as an `Image`.
 use super::super::{AppWindow, PlayerApi};
-use crate::player::embed::render::{
-    Loader, ProcAddress, allocate_storage, create_target, proc_address,
-};
+use super::gl::{Loader, ProcAddress, allocate_storage, create_target, proc_address};
 use glow::{self, HasContext as _};
 use libmpv2::Mpv;
 use libmpv2::render::{OpenGLInitParams, RenderContext, RenderParam, RenderParamApiType};

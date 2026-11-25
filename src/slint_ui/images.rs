@@ -1,8 +1,8 @@
 //! Image loader: disk-cached downloads decoded off the UI thread into one LRU per size class.
 mod fx;
 
-use crate::imgcache;
 use image::RgbaImage;
+use parabole_core::imgcache;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};

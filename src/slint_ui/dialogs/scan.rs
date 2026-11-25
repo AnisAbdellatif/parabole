@@ -1,8 +1,8 @@
 //! Quality scan category picker: which live categories the background scanner probes.
 use super::{AppWindow, DialogApi};
-use crate::model::{MediaKind, SourceId};
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{ScanApi, ScanCat};
+use parabole_core::model::{MediaKind, SourceId};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::collections::{HashMap, HashSet};
 

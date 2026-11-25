@@ -1,10 +1,10 @@
 //! What the list does with a row action (ports `ui/row_actions.rs`).
 use super::{details, groups, series};
-use crate::model::{MediaKind, StreamRow};
-use crate::player::PlayerKind;
 use crate::slint_ui::epg;
 use crate::slint_ui::state::SlintApp;
-use crate::worker::Command;
+use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::player::PlayerKind;
+use parabole_core::worker::Command;
 
 pub enum RowAction {
     Activate,

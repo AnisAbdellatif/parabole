@@ -1,9 +1,9 @@
 use super::autonext::AutoNext;
 use super::scrobble::Scrobble;
 use super::track_memory::TrackMemory;
-use crate::model::{MediaKind, PlayRequest};
-use crate::player::retry;
-use crate::worker::{EmbedPlay, SeriesCtx, Track};
+use parabole_core::model::{MediaKind, PlayRequest};
+use parabole_core::player::retry;
+use parabole_core::worker::{EmbedPlay, SeriesCtx, Track};
 use std::time::{Duration, Instant};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);

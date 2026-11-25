@@ -2,10 +2,10 @@
 //! (ports `ui/sidebar_rows.rs`, `ui/sidebar_groups.rs`, the sidebar half of `ui/nav_keys.rs`).
 use super::groups;
 use super::sort::SortMode;
-use crate::model::MediaKind;
 use crate::slint_ui::callbacks::select;
 use crate::slint_ui::state::{Sel, SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, Core, MenuEntry, SideRow};
+use parabole_core::model::MediaKind;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 fn row(id: String, kind: i32, label: String, count: i32, icon: i32, pinned: bool) -> SideRow {
@@ -99,7 +99,7 @@ impl SlintApp {
         self.state.source.is_none() && self.sources.len() > 1
     }
 
-    pub fn cat_label(&self, c: &crate::model::CategoryRow) -> String {
+    pub fn cat_label(&self, c: &parabole_core::model::CategoryRow) -> String {
         if self.show_source_prefix() {
             format!("{} · {}", self.source_name(c.source_id), c.name)
         } else {

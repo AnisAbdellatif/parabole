@@ -5,7 +5,7 @@ mod guide_pick;
 
 use super::PlayerApi;
 use super::state::{SlintApp, with_app};
-use crate::model::{MediaKind, NowNext, StreamRow};
+use parabole_core::model::{MediaKind, NowNext, StreamRow};
 use slint::ComponentHandle;
 use std::collections::HashMap;
 use std::time::Duration;

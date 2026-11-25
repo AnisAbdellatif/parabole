@@ -2,7 +2,7 @@
 use super::super::state::{SlintApp, with_app};
 use super::super::{AppWindow, PlayerApi};
 use super::{pip, playback, sync};
-use crate::player::TrackKind;
+use parabole_core::player::TrackKind;
 use slint::ComponentHandle;
 use std::rc::Rc;
 use std::time::Duration;

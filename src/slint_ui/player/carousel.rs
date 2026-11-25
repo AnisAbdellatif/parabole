@@ -2,7 +2,7 @@
 use super::super::PlayerApi;
 use super::super::StreamItem;
 use super::super::state::{SlintApp, with_app};
-use crate::model::{MediaKind, StreamRow};
+use parabole_core::model::{MediaKind, StreamRow};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::ops::Range;
 use std::time::Duration;

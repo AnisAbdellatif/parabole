@@ -3,10 +3,12 @@ use super::appearance::Appearance;
 use super::images::Images;
 use super::stream_model::StreamModel;
 use super::{AppWindow, ToastItem};
-use crate::db::Db;
-use crate::model::{CategoryRow, MediaKind, Profile, ProfileId, Source, SourceId, StreamGroup};
-use crate::worker;
 use anyhow::{Context, Result};
+use parabole_core::db::Db;
+use parabole_core::model::{
+    CategoryRow, MediaKind, Profile, ProfileId, Source, SourceId, StreamGroup,
+};
+use parabole_core::worker;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -117,8 +119,8 @@ pub struct SlintApp {
     pub categories: Vec<CategoryRow>,
     pub groups: Vec<StreamGroup>,
     /// Smart tab channels; empty outside it.
-    pub smart: Vec<crate::smart::Channel>,
-    pub scan_status: Option<crate::worker::ScanStatus>,
+    pub smart: Vec<parabole_core::smart::Channel>,
+    pub scan_status: Option<parabole_core::worker::ScanStatus>,
     pub streams: Rc<StreamModel>,
     pub play_req: Option<i64>,
     pub playing_id: Option<i64>,

@@ -1,13 +1,13 @@
 //! Settings dialog (mirrors `ui/settings_view.rs`).
 use super::{AppWindow, DialogApi};
-use crate::player::{PlayerKind, PlayerSettings, find_binary};
 use crate::slint_ui::CheckItem;
 use crate::slint_ui::state::{SlintApp, with_app};
-use crate::sports::lang::LANGUAGES;
-use crate::sports::registry::SPORTS;
-use crate::worker::player_settings;
-use crate::worker::sports_settings::{self, SportsSettings};
-use crate::worker::trakt::store;
+use parabole_core::player::{PlayerKind, PlayerSettings, find_binary};
+use parabole_core::sports::lang::LANGUAGES;
+use parabole_core::sports::registry::SPORTS;
+use parabole_core::worker::player_settings;
+use parabole_core::worker::sports_settings::{self, SportsSettings};
+use parabole_core::worker::trakt::store;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::path::PathBuf;
 
@@ -91,7 +91,7 @@ impl SlintApp {
         let api = w.global::<DialogApi>();
         api.set_settings_tab(tab);
         api.set_set_sports(f.enabled);
-        api.set_set_imdb(crate::worker::meta::enabled(&self.db));
+        api.set_set_imdb(parabole_core::worker::meta::enabled(&self.db));
         let langs: Vec<CheckItem> = LANGUAGES
             .iter()
             .map(|l| CheckItem {
@@ -176,8 +176,9 @@ impl SlintApp {
         sports_settings::save(&self.db, &sports).map_err(|e| format!("{e:#}"))?;
         crate::slint_ui::sports::apply_settings(self, sports);
         let imdb = api.get_set_imdb();
-        if imdb != crate::worker::meta::enabled(&self.db) {
-            crate::worker::meta::set_enabled(&self.db, imdb).map_err(|e| format!("{e:#}"))?;
+        if imdb != parabole_core::worker::meta::enabled(&self.db) {
+            parabole_core::worker::meta::set_enabled(&self.db, imdb)
+                .map_err(|e| format!("{e:#}"))?;
             // forget lookups made under the old setting so the next open asks again
             self.browse.info.meta.clear();
         }

@@ -1,8 +1,8 @@
 //! Profiles dialog (mirrors `ui/profiles_view.rs`).
 use super::{AppWindow, DialogApi};
-use crate::model::Profile;
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{Core, ProfileRow};
+use parabole_core::model::Profile;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::time::Duration;
 

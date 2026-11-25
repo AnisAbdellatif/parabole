@@ -1,5 +1,5 @@
 //! Chrome data read straight from mpv: the tech line and the live offset.
-use crate::player::embed::MpvCore;
+use parabole_core::player::embed::MpvCore;
 
 fn channels_label(n: i64) -> String {
     match n {

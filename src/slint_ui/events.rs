@@ -1,8 +1,8 @@
 //! Worker events, drained on the UI thread (mirrors `ui/events.rs`).
 use super::Core;
 use super::state::with_app;
-use crate::player::PlayerKind;
-use crate::worker::Event;
+use parabole_core::player::PlayerKind;
+use parabole_core::worker::Event;
 use slint::ComponentHandle;
 
 pub fn drain() {

@@ -1,6 +1,6 @@
-use crate::player::live;
 use anyhow::{Context, Result};
 use directories::ProjectDirs;
+use parabole_core::player::live;
 use std::path::{Path, PathBuf};
 
 pub fn db_path() -> Result<PathBuf> {

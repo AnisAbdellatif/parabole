@@ -2,9 +2,9 @@
 use super::super::state::{SlintApp, with_app};
 use super::super::{Core, KeyHint, PlayerApi};
 use super::{carousel, controls, playback};
-use crate::model::{MediaKind, StreamRow};
-use crate::player::PlayerKind;
-use crate::worker::Command;
+use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::player::PlayerKind;
+use parabole_core::worker::Command;
 use slint::platform::Key;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::time::Instant;

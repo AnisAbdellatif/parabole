@@ -1,9 +1,9 @@
 //! Row context menu (ports `ui/row_menu.rs`, `ui/menu_data.rs`).
 use super::rows::{self, RowAction};
-use crate::model::{MediaKind, StreamRow};
-use crate::player::PlayerKind;
 use crate::slint_ui::state::{Sel, SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, MenuEntry};
+use parabole_core::model::{MediaKind, StreamRow};
+use parabole_core::player::PlayerKind;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 fn item(id: impl Into<String>, label: impl Into<String>) -> MenuEntry {

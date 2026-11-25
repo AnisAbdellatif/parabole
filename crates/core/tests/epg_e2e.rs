@@ -1,10 +1,10 @@
 use chrono::{TimeZone, Utc};
 use flate2::{Compression, write::GzEncoder};
-use parabole::db::Db;
-use parabole::epg::matching;
-use parabole::epg::{Window, fetch_all};
-use parabole::model::*;
-use parabole::worker::epg::relink;
+use parabole_core::db::Db;
+use parabole_core::epg::matching;
+use parabole_core::epg::{Window, fetch_all};
+use parabole_core::model::*;
+use parabole_core::worker::epg::relink;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 

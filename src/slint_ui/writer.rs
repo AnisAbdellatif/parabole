@@ -1,7 +1,7 @@
 //! Runs UI-initiated database writes off the UI thread, in submission order.
 //! The worker's refresh holds the write lock for seconds; a click must not wait for it.
-use crate::db::Db;
 use anyhow::{Context, Result};
+use parabole_core::db::Db;
 use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;

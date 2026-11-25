@@ -2,8 +2,8 @@
 use super::super::state::SlintApp;
 use super::super::{AppWindow, PlayerApi, TrackItem};
 use super::chrome;
-use crate::model::MediaKind;
-use crate::player::{TrackInfo, TrackKind};
+use parabole_core::model::MediaKind;
+use parabole_core::player::{TrackInfo, TrackKind};
 use slint::{ComponentHandle, ModelRc, SharedString};
 use std::time::Instant;
 

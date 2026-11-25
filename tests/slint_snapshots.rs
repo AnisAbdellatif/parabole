@@ -10,12 +10,12 @@ mod snapshot;
 mod sw_platform;
 
 use i_slint_backend_testing::ElementHandle;
-use parabole::db::Db;
 use parabole::slint_ui::{
     AppWindow, BrowseApi, Core, DialogApi, EpisodeItem, FieldItem, GuideItem, InfoView, PaletteApi,
     PlayerApi, SportsApi, SportsChannel, SportsRow, StreamItem, Theme, ToastItem, build, fonts,
 };
-use parabole::worker::sports_settings::{self, SportsSettings};
+use parabole_core::db::Db;
+use parabole_core::worker::sports_settings::{self, SportsSettings};
 use slint::platform::{Key, WindowEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use sw_platform::{SCALE, SwPlatform};
