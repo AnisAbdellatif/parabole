@@ -3472,6 +3472,7 @@ dependencies = [
  "chrono",
  "directories",
  "flate2",
+ "image",
  "keepawake",
  "libmpv2",
  "quick-xml",

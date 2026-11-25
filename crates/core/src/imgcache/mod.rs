@@ -1,5 +1,9 @@
 //! Disk cache for http(s) images (logos, posters): fetch, store, prune.
 mod fetch;
+pub mod fx;
+mod loader;
+mod lru;
+mod queue;
 mod store;
 
 use anyhow::{Context as _, Result};
@@ -14,6 +18,8 @@ pub fn spawn_prune(dir: PathBuf) {
 }
 
 pub use fetch::client as http_client;
+pub use loader::{Loader, decode};
+pub use queue::Size;
 
 pub fn default_dir() -> Option<PathBuf> {
     ProjectDirs::from("dev", "parabole", "Parabole").map(|d| d.cache_dir().join("images"))

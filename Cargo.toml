@@ -12,7 +12,6 @@ default-run = "parabole"
 parabole-core = { path = "crates/core", default-features = false }
 anyhow = "1.0.104"
 glow = { version = "0.18", optional = true }
-image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 libmpv2 = { version = "7.0.1", optional = true }
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -48,6 +47,7 @@ path = "src/main.rs"
 required-features = ["slint-ui"]
 
 [dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 i-slint-backend-testing = "=1.18.1"   # shortcut: unstable API pinned to slint's exact version, bump together
 slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-systemfonts", "software-renderer-path"] }
 
