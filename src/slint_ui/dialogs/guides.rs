@@ -30,12 +30,20 @@ impl SlintApp {
     }
 
     /// Runs a guide change, sends the commands it returns, reports an error, and refreshes the list.
-    fn guide_action(&mut self, f: impl FnOnce(&Db) -> anyhow::Result<Vec<Command>>) {
-        match f(&self.db) {
-            Ok(cmds) => cmds.into_iter().for_each(|c| self.worker.send(c)),
-            Err(e) => self.toast(format!("{e:#}")),
-        }
+    /// Returns whether the change succeeded.
+    fn guide_action(&mut self, f: impl FnOnce(&Db) -> anyhow::Result<Vec<Command>>) -> bool {
+        let ok = match f(&self.db) {
+            Ok(cmds) => {
+                cmds.into_iter().for_each(|c| self.worker.send(c));
+                true
+            }
+            Err(e) => {
+                self.toast(format!("{e:#}"));
+                false
+            }
+        };
         self.push_guides();
+        ok
     }
 
     fn add_suggested(&mut self) {
@@ -54,8 +62,9 @@ pub fn connect(win: &AppWindow) {
     let api = win.global::<DialogApi>();
     api.on_guide_added(|url| {
         with_app(|a| {
-            a.guide_action(|db| guides::add(db, &url));
-            if let Some(w) = a.win.upgrade() {
+            if a.guide_action(|db| guides::add(db, &url))
+                && let Some(w) = a.win.upgrade()
+            {
                 w.global::<DialogApi>().set_guide_url("".into());
             }
         });
