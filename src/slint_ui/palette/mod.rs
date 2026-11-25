@@ -3,22 +3,17 @@ mod run;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, Core, PaletteApi, PaletteItem};
-use parabole_core::model::{MediaKind, StreamRow};
-use parabole_core::palette::entries::{Entry, actions, media_label};
-use parabole_core::palette::fuzzy;
-use parabole_core::worker::{Command, Event};
+use parabole_core::model::MediaKind;
+use parabole_core::palette::build::{PaletteCtx, PaletteRow, PaletteState};
+use parabole_core::worker::Event;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::time::Duration;
 
 const DEBOUNCE: Duration = Duration::from_millis(100);
-const MAX_CATEGORIES: usize = 8;
 
 #[derive(Default)]
 pub struct PaletteArea {
-    query: String,
-    seq: u64,
-    streams: Vec<StreamRow>,
-    entries: Vec<Entry>,
+    state: PaletteState,
     timer: slint::Timer,
 }
 
@@ -39,8 +34,7 @@ pub fn connect(win: &AppWindow) {
 pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
     match ev {
         Event::SearchResults { seq, rows } => {
-            if seq == a.palette.seq {
-                a.palette.streams = rows;
+            if a.palette.state.accept(seq, rows) {
                 a.palette_rebuild();
             }
             None
@@ -51,9 +45,7 @@ pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
 
 impl SlintApp {
     fn open_palette(&mut self) {
-        self.palette.query.clear();
-        self.palette.streams.clear();
-        self.palette.seq += 1;
+        self.palette.state.open();
         self.palette.timer.stop();
         self.palette_rebuild();
         if let Some(w) = self.win.upgrade() {
@@ -64,11 +56,9 @@ impl SlintApp {
     }
 
     fn palette_edited(&mut self, q: &str) {
-        self.palette.query = q.trim().to_owned();
-        self.palette.seq += 1;
-        self.palette.streams.clear();
+        let search = self.palette.state.on_edit(q);
         self.palette_rebuild();
-        if self.palette.query.is_empty() {
+        if !search {
             self.palette.timer.stop();
             return;
         }
@@ -76,75 +66,40 @@ impl SlintApp {
             .timer
             .start(slint::TimerMode::SingleShot, DEBOUNCE, || {
                 with_app(|a| {
-                    let (profile, query, seq) =
-                        (a.profile(), a.palette.query.clone(), a.palette.seq);
-                    a.worker.send(Command::Search {
-                        profile,
-                        query,
-                        seq,
-                    });
+                    let cmd = a.palette.state.search_cmd(a.profile());
+                    a.worker.send(cmd);
                 });
             });
     }
 
-    /// Streams (DB order), then fuzzy-ranked categories, then fuzzy-ranked actions.
     fn palette_rebuild(&mut self) {
-        let q = self.palette.query.clone();
-        let mut entries: Vec<Entry> = self
-            .palette
-            .streams
-            .iter()
-            .cloned()
-            .map(Entry::Stream)
-            .collect();
-        let multi = self.sources.len() > 1;
-        let ids: Vec<i64> = self.palette.streams.iter().map(|r| r.id).collect();
-        let cats = self.db.category_names(&ids).unwrap_or_default();
-        let mut items: Vec<PaletteItem> = self
-            .palette
-            .streams
-            .iter()
-            .map(|r| {
-                let src = self.sources.iter().find(|s| s.id == r.source_id);
-                let src = src.filter(|_| multi).map(|s| s.name.as_str());
-                let lead = cats.get(&r.id).map_or(media_label(r.media), String::as_str);
-                item(kind_of(r.media), &r.name, &stream_subtitle(lead, src))
-            })
-            .collect();
-        if !q.is_empty() {
-            let mut cats = Vec::new();
-            let tabs = [self.state.tab]
+        let ids: Vec<i64> = self.palette.state.streams.iter().map(|r| r.id).collect();
+        let names = self.db.category_names(&ids).unwrap_or_default();
+        let categories: Vec<_> = if self.palette.state.query.is_empty() {
+            Vec::new()
+        } else {
+            MediaKind::ALL
                 .into_iter()
-                .chain(MediaKind::ALL.into_iter().filter(|m| *m != self.state.tab));
-            for m in tabs {
-                let rows = self
-                    .db
-                    .categories(self.profile(), None, m, false)
-                    .unwrap_or_default();
-                cats.extend(
-                    rows.into_iter()
-                        .filter_map(|c| fuzzy::score(&q, &c.name).map(|s| (s, m, c))),
-                );
-            }
-            // stable: equal scores keep current-tab-first order
-            cats.sort_by_key(|(s, ..)| std::cmp::Reverse(*s));
-            for (_, m, c) in cats.into_iter().take(MAX_CATEGORIES) {
-                items.push(item(3, &c.name, &format!("{} category", media_label(m))));
-                entries.push(Entry::Category(m, c.source_id, c.key));
-            }
-        }
-        let mut acts: Vec<_> = actions(&self.profiles)
+                .map(|m| {
+                    let rows = self.db.categories(self.profile(), None, m, false);
+                    (m, rows.unwrap_or_default())
+                })
+                .collect()
+        };
+        let ctx = PaletteCtx {
+            tab: self.state.tab,
+            profiles: &self.profiles,
+            sources: &self.sources,
+            categories: &categories,
+            names: &names,
+        };
+        let items: Vec<PaletteItem> = self
+            .palette
+            .state
+            .rebuild(&ctx)
             .into_iter()
-            .filter_map(|(t, act)| fuzzy::score(&q, &t).map(|s| (s, t, act)))
+            .map(item)
             .collect();
-        if !q.is_empty() {
-            acts.sort_by_key(|(s, ..)| std::cmp::Reverse(*s));
-        }
-        for (_, t, act) in acts {
-            items.push(item(4, &t, "Action"));
-            entries.push(Entry::Action(act));
-        }
-        self.palette.entries = entries;
         if let Some(w) = self.win.upgrade() {
             let api = w.global::<PaletteApi>();
             api.set_items(ModelRc::new(VecModel::from(items)));
@@ -155,7 +110,7 @@ impl SlintApp {
     fn palette_activate(&mut self, i: i32) {
         let Some(entry) = usize::try_from(i)
             .ok()
-            .and_then(|i| self.palette.entries.get(i))
+            .and_then(|i| self.palette.state.entries.get(i))
         else {
             return;
         };
@@ -167,37 +122,10 @@ impl SlintApp {
     }
 }
 
-fn kind_of(m: MediaKind) -> i32 {
-    match m {
-        MediaKind::Live => 0,
-        MediaKind::Movie => 1,
-        MediaKind::Series => 2,
-    }
-}
-
-/// Stream row subtitle: category (or kind), plus " · source" when several sources exist.
-fn stream_subtitle(lead: &str, source: Option<&str>) -> String {
-    match source {
-        Some(s) => format!("{lead} · {s}"),
-        None => lead.to_owned(),
-    }
-}
-
-fn item(kind: i32, title: &str, subtitle: &str) -> PaletteItem {
+fn item(r: PaletteRow) -> PaletteItem {
     PaletteItem {
-        kind,
-        title: title.into(),
-        subtitle: subtitle.into(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn subtitle_adds_source_only_when_given() {
-        assert_eq!(stream_subtitle("Live", None), "Live");
-        assert_eq!(stream_subtitle("Movie", Some("Home")), "Movie · Home");
+        kind: r.kind.index(),
+        title: r.title.into(),
+        subtitle: r.subtitle.into(),
     }
 }
