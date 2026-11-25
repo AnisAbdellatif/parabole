@@ -77,7 +77,7 @@ pub fn build(path: &std::path::Path) -> Result<AppWindow> {
     core.set_tab(if state.smart { 4 } else { state.tab as i32 });
     core.set_sports_enabled(sports_settings_loaded.enabled);
     core.set_mod_label(push::MOD_LABEL.into());
-    state.appearance.apply(&win);
+    appearance::apply(&state.appearance, &win);
     win.global::<BrowseApi>()
         .set_sidebar_w(state.sidebar_width.clamp(200.0, 460.0));
     let api = win.global::<PlayerApi>();

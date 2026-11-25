@@ -2,6 +2,7 @@
 //! best variant first. Pure logic, no DB or UI.
 
 pub mod claimed;
+pub mod scan_picker;
 #[cfg(test)]
 mod tests;
 

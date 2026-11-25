@@ -1,6 +1,7 @@
 //! Trakt API: public metadata search, device-flow sign-in and scrobbling.
 pub mod auth;
 pub mod client;
+pub mod dialog;
 pub mod meta;
 pub mod scrobble;
 
