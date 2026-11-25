@@ -1,5 +1,18 @@
 //! Small text helpers shared by UIs.
 
+/// Shortcut modifier prefix shown in labels: `MOD_LABEL` + "F".
+pub const MOD_LABEL: &str = if cfg!(target_os = "macos") {
+    "⌘"
+} else {
+    "Ctrl+"
+};
+
+/// "1 item", "3 items".
+pub fn count<T: std::fmt::Display + PartialEq + From<u8>>(n: T, one: &str, many: &str) -> String {
+    let word = if n == T::from(1) { one } else { many };
+    format!("{n} {word}")
+}
+
 /// Elapsed time since a source refresh, e.g. "refreshed 3 h ago".
 pub fn refreshed_ago(ts: i64, now: i64) -> String {
     match now - ts {
@@ -41,6 +54,13 @@ pub fn initials(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn count_picks_singular_only_for_one() {
+        assert_eq!(count(1, "item", "items"), "1 item");
+        assert_eq!(count(0, "item", "items"), "0 items");
+        assert_eq!(count(2, "category", "categories"), "2 categories");
+    }
 
     #[test]
     fn fmt_time_minutes_and_hours() {

@@ -1,3 +1,4 @@
+pub mod app;
 pub mod browse;
 pub mod db;
 pub mod epg;
