@@ -26,7 +26,7 @@ No source gives a channel's language. It is derived (§5).
 Follows the existing layers: providers know nothing about DB or UI; the worker does all network I/O; the UI only sends Commands.
 
 ```
-src/sports/                      no DB, no UI
+crates/core/src/sports/                      no DB, no UI
   mod.rs          shared HTTP client + get_text()
   lang.rs         languages → countries to query, country → language, channel-name hints
   merge.rs        pairs the same match across providers (kickoff ±15 min + both team names share a word)
