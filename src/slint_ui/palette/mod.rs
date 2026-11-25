@@ -4,7 +4,7 @@ mod run;
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, Core, PaletteApi, PaletteItem};
 use parabole_core::model::MediaKind;
-use parabole_core::palette::build::{PaletteCtx, PaletteRow, PaletteState};
+use parabole_core::palette::build::{PaletteCtx, PaletteRow};
 use parabole_core::worker::Event;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::time::Duration;
@@ -13,7 +13,6 @@ const DEBOUNCE: Duration = Duration::from_millis(100);
 
 #[derive(Default)]
 pub struct PaletteArea {
-    state: PaletteState,
     timer: slint::Timer,
 }
 
@@ -34,7 +33,7 @@ pub fn connect(win: &AppWindow) {
 pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
     match ev {
         Event::SearchResults { seq, rows } => {
-            if a.palette.state.accept(seq, rows) {
+            if a.core.palette.accept(seq, rows) {
                 a.palette_rebuild();
             }
             None
@@ -45,7 +44,7 @@ pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
 
 impl SlintApp {
     fn open_palette(&mut self) {
-        self.palette.state.open();
+        self.core.palette.open();
         self.palette.timer.stop();
         self.palette_rebuild();
         if let Some(w) = self.win.upgrade() {
@@ -56,7 +55,7 @@ impl SlintApp {
     }
 
     fn palette_edited(&mut self, q: &str) {
-        let search = self.palette.state.on_edit(q);
+        let search = self.core.palette.on_edit(q);
         self.palette_rebuild();
         if !search {
             self.palette.timer.stop();
@@ -66,36 +65,36 @@ impl SlintApp {
             .timer
             .start(slint::TimerMode::SingleShot, DEBOUNCE, || {
                 with_app(|a| {
-                    let cmd = a.palette.state.search_cmd(a.profile());
-                    a.worker.send(cmd);
+                    let cmd = a.core.palette.search_cmd(a.profile());
+                    a.core.worker.send(cmd);
                 });
             });
     }
 
     fn palette_rebuild(&mut self) {
-        let ids: Vec<i64> = self.palette.state.streams.iter().map(|r| r.id).collect();
-        let names = self.db.category_names(&ids).unwrap_or_default();
-        let categories: Vec<_> = if self.palette.state.query.is_empty() {
+        let ids: Vec<i64> = self.core.palette.streams.iter().map(|r| r.id).collect();
+        let names = self.core.db.category_names(&ids).unwrap_or_default();
+        let categories: Vec<_> = if self.core.palette.query.is_empty() {
             Vec::new()
         } else {
             MediaKind::ALL
                 .into_iter()
                 .map(|m| {
-                    let rows = self.db.categories(self.profile(), None, m, false);
+                    let rows = self.core.db.categories(self.profile(), None, m, false);
                     (m, rows.unwrap_or_default())
                 })
                 .collect()
         };
         let ctx = PaletteCtx {
-            tab: self.state.tab,
-            profiles: &self.profiles,
-            sources: &self.sources,
+            tab: self.core.state.tab,
+            profiles: &self.core.profiles,
+            sources: &self.core.sources,
             categories: &categories,
             names: &names,
         };
         let items: Vec<PaletteItem> = self
+            .core
             .palette
-            .state
             .rebuild(&ctx)
             .into_iter()
             .map(item)
@@ -110,7 +109,7 @@ impl SlintApp {
     fn palette_activate(&mut self, i: i32) {
         let Some(entry) = usize::try_from(i)
             .ok()
-            .and_then(|i| self.palette.state.entries.get(i))
+            .and_then(|i| self.core.palette.entries.get(i))
         else {
             return;
         };

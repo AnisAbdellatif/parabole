@@ -11,25 +11,9 @@ mod trakt;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, DialogApi};
-use parabole_core::model::SourceId;
-use parabole_core::profiles::dialog::ProfilesDialog;
-use parabole_core::smart::scan_picker::ScanPicker;
-use parabole_core::trakt::dialog::TraktUi;
 use parabole_core::worker::Event;
 use slint::ComponentHandle;
-use std::collections::HashSet;
 use std::time::Duration;
-
-/// Per-area UI-thread state, stored in `SlintApp`.
-#[derive(Default)]
-pub struct DialogArea {
-    editing: Option<SourceId>,
-    checking: HashSet<SourceId>,
-    confirm_source: Option<SourceId>,
-    profiles: ProfilesDialog,
-    scan: ScanPicker,
-    trakt: TraktUi,
-}
 
 /// Registers this area's `DialogApi` callbacks. Called once from `run()`.
 pub fn connect(win: &AppWindow) {
@@ -81,7 +65,7 @@ impl SlintApp {
 pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
     match ev {
         Event::AccountChecked(id, res) => {
-            a.dialogs.checking.remove(&id);
+            a.core.dialogs.checking.remove(&id);
             if let Err(e) = res {
                 a.toast(format!("Account check failed: {e}"));
             }

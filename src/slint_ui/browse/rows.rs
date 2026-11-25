@@ -37,7 +37,7 @@ pub fn run(a: &mut SlintApp, idx: usize, action: RowAction) {
         RowAction::Play(kind) => play(a, &row, Some(kind)),
         RowAction::Info if row.media == MediaKind::Live => epg::guide::open(a, &row),
         RowAction::Info => details::open(a, &row),
-        RowAction::CopyUrl => a.worker.send(Command::CopyUrl { stream_id: row.id }),
+        RowAction::CopyUrl => a.core.worker.send(Command::CopyUrl { stream_id: row.id }),
         RowAction::ToggleFavorite => {
             a.write(
                 move |db| {
@@ -61,8 +61,8 @@ pub fn run(a: &mut SlintApp, idx: usize, action: RowAction) {
         }
         RowAction::RemoveFromGroup => groups::remove_from_group(a, &row),
         RowAction::PlayFrom(id) => {
-            a.play_req = Some(id);
-            a.worker.send(Command::Play {
+            a.core.play_req = Some(id);
+            a.core.worker.send(Command::Play {
                 profile,
                 stream_id: id,
                 kind: None,
@@ -72,8 +72,8 @@ pub fn run(a: &mut SlintApp, idx: usize, action: RowAction) {
 }
 
 fn play(a: &mut SlintApp, row: &StreamRow, kind: Option<PlayerKind>) {
-    a.play_req = Some(row.id);
-    a.worker.send(Command::Play {
+    a.core.play_req = Some(row.id);
+    a.core.worker.send(Command::Play {
         profile: a.profile(),
         stream_id: row.id,
         kind,

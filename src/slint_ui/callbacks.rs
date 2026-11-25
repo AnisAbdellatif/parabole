@@ -1,7 +1,8 @@
 //! Core callbacks -> app logic. Every handler borrows the app through `with_app`.
-use super::state::{Sel, SlintApp, with_app};
+use super::state::{SlintApp, with_app};
 use super::{AppWindow, Core};
-use parabole_core::model::MediaKind;
+use parabole_core::app::nav::Tab;
+use parabole_core::app::state::Sel;
 use slint::ComponentHandle;
 use std::time::Duration;
 
@@ -13,19 +14,21 @@ fn reset_cursor(a: &SlintApp) {
     }
 }
 
-pub(crate) fn clear_search(a: &mut SlintApp) {
-    a.search_text.clear();
-    a.search_applied.clear();
-    a.browse.filter = Default::default();
+fn reset_search_ui(a: &mut SlintApp) {
     a.search_timer.stop();
     if let Some(w) = a.win.upgrade() {
         w.global::<Core>().set_search_text("".into());
     }
 }
 
+pub(crate) fn clear_search(a: &mut SlintApp) {
+    a.core.clear_search();
+    reset_search_ui(a);
+}
+
 pub(crate) fn select(a: &mut SlintApp, sel: Sel) {
-    a.state.sel = Some(sel);
-    clear_search(a);
+    a.core.select(sel);
+    reset_search_ui(a);
     reset_cursor(a);
     super::browse::close_series(a);
     a.push_sidebar();
@@ -33,25 +36,18 @@ pub(crate) fn select(a: &mut SlintApp, sel: Sel) {
 }
 
 pub(crate) fn switch_tab(a: &mut SlintApp, i: i32) {
-    if i == 3 {
-        if a.sports.state.settings.enabled {
-            a.state.smart = false;
-        }
+    let tab = Tab::from_index(i);
+    if tab == Tab::Sports {
+        a.core.enter_sports();
         super::sports::open(a);
         return;
     }
     super::sports::leave(a);
-    a.state.smart = i == 4;
-    a.state.tab = match i {
-        1 => MediaKind::Movie,
-        2 => MediaKind::Series,
-        _ => MediaKind::Live,
-    };
-    a.state.sel = None;
+    a.core.switch_tab(tab);
     reset_cursor(a);
     super::browse::close_series(a);
     if let Some(w) = a.win.upgrade() {
-        w.global::<Core>().set_tab(i);
+        w.global::<Core>().set_tab(tab.index());
         w.global::<super::BrowseApi>().set_sidebar_focus(false);
     }
     a.reload_categories();
@@ -64,10 +60,8 @@ pub fn connect(win: &AppWindow) {
     });
     core.on_profile_selected(|i| {
         with_app(|a| {
-            a.state.profile = a.profiles.get(i as usize).map(|p| p.id);
-            a.state.source = None;
-            a.state.sel = None;
-            clear_search(a);
+            a.core.select_profile(i);
+            reset_search_ui(a);
             super::browse::close_series(a);
             a.push_profiles();
             a.reload_sources();
@@ -75,9 +69,8 @@ pub fn connect(win: &AppWindow) {
     });
     core.on_source_selected(|i| {
         with_app(|a| {
-            let at = (i as usize).checked_sub(1);
-            a.state.source = at.and_then(|n| a.sources.get(n)).map(|s| s.id);
-            clear_search(a);
+            a.core.select_source(i);
+            reset_search_ui(a);
             reset_cursor(a);
             super::browse::close_series(a);
             a.reload_categories();
@@ -85,11 +78,11 @@ pub fn connect(win: &AppWindow) {
     });
     core.on_search_edited(|s| {
         with_app(|a| {
-            a.search_text = s.to_string();
+            a.core.search_edited(&s);
             a.search_timer
                 .start(slint::TimerMode::SingleShot, SEARCH_DELAY, || {
                     with_app(|a| {
-                        a.search_applied = a.search_text.trim().to_owned();
+                        a.core.apply_search();
                         super::browse::close_series(a);
                         reset_cursor(a);
                         a.reload_streams();

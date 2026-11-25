@@ -12,9 +12,9 @@ impl SlintApp {
         let add = (source >= 0).then(|| (i64::from(source), api.get_group_add_key().to_string()));
         let id = (id >= 0).then(|| i64::from(id));
         let Some(res) = groups::save(
-            &self.db,
+            &self.core.db,
             self.profile(),
-            self.state.tab,
+            self.core.state.tab,
             id,
             &api.get_group_name(),
             add,

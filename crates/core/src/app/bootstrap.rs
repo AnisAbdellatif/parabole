@@ -27,6 +27,11 @@ pub struct WindowPrefs {
 /// from `state_file` next to the database (each UI has its own). Lists stay empty until the UI reloads.
 pub fn init(path: &Path, state_file: &str, wake: Repaint) -> Result<AppCore> {
     install_mpv_script(path);
+    open(path, state_file, wake)
+}
+
+/// `init` without the mpv script install, which sets a process-wide path (tests must not).
+fn open(path: &Path, state_file: &str, wake: Repaint) -> Result<AppCore> {
     let db = Db::open(path).context("open database")?;
     let writer = Writer::spawn(path)?;
     let default_profile = db.ensure_default_profile()?;
@@ -85,7 +90,7 @@ impl AppCore {
 pub(crate) fn started(name: &str) -> (AppCore, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("app-core-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let core = init(&dir.join("iptv.db"), "ui.json", std::sync::Arc::new(|| {})).unwrap();
+    let core = open(&dir.join("iptv.db"), "ui.json", std::sync::Arc::new(|| {})).unwrap();
     (core, dir)
 }
 

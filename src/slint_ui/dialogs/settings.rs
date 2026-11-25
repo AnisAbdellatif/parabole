@@ -56,7 +56,7 @@ impl SlintApp {
     pub(super) fn load_settings_dialog(&mut self, tab: i32) {
         self.load_appearance_dialog();
         let Some(w) = self.win.upgrade() else { return };
-        let f = SettingsForm::load(&self.db, self.profile());
+        let f = SettingsForm::load(&self.core.db, self.profile());
         let api = w.global::<DialogApi>();
         api.set_settings_tab(tab);
         api.set_set_sports(f.sports_enabled);
@@ -89,7 +89,7 @@ impl SlintApp {
         let w = self.win.upgrade().ok_or("window gone")?;
         let f = read_form(&w.global::<DialogApi>());
         let (player, sports) = form::validate(&f)?;
-        let imdb_changed = form::apply(&self.db, self.profile(), &f, &player, &sports)?;
+        let imdb_changed = form::apply(&self.core.db, self.profile(), &f, &player, &sports)?;
         crate::slint_ui::sports::apply_settings(self, sports);
         if imdb_changed {
             // forget lookups made under the old setting so the next open asks again

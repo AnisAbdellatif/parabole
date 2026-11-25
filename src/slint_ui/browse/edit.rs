@@ -9,10 +9,13 @@ use slint::ComponentHandle;
 impl SlintApp {
     /// Source whose category order can be edited: the filtered one, or the only one.
     pub fn single_source(&self) -> Option<SourceId> {
-        self.state.source.or(match self.sources.as_slice() {
-            [only] => Some(only.id),
-            _ => None,
-        })
+        self.core
+            .state
+            .source
+            .or(match self.core.sources.as_slice() {
+                [only] => Some(only.id),
+                _ => None,
+            })
     }
 
     pub fn push_edit(&self) {
@@ -20,8 +23,8 @@ impl SlintApp {
             return;
         };
         let api = win.global::<BrowseApi>();
-        api.set_edit_on(self.browse.edit);
-        if !self.browse.edit {
+        api.set_edit_on(self.core.browse.edit);
+        if !self.core.browse.edit {
             return;
         }
         let single = self.single_source();
@@ -36,7 +39,7 @@ impl SlintApp {
         api.set_edit_can_reorder(single.is_some());
         let needle = self.browse.edit_filter.to_lowercase();
         api.set_edit_has_filter(!needle.is_empty());
-        let cats = self.categories.iter().map(|c| EditCat {
+        let cats = self.core.categories.iter().map(|c| EditCat {
             label: self.cat_label(c).into(),
             count: c.count as i32,
             hidden: c.hidden,
@@ -44,13 +47,14 @@ impl SlintApp {
             matched: !needle.is_empty() && c.name.to_lowercase().contains(&needle),
         });
         self.browse.edit_cats.set_vec(cats.collect::<Vec<_>>());
-        let groups = self.groups.iter().map(|g| EditGroup {
+        let groups = self.core.groups.iter().map(|g| EditGroup {
             name: g.name.clone().into(),
             confirm: self.browse.confirm_group == Some(g.id),
         });
         self.browse.edit_groups.set_vec(groups.collect::<Vec<_>>());
         let hide_new = single.and_then(|s| {
-            self.db
+            self.core
+                .db
                 .hide_new_categories(self.profile(), s)
                 .ok()
                 .map(|on| (s, on))
@@ -61,6 +65,7 @@ impl SlintApp {
 
     fn bulk_hidden(&mut self, hide: impl Fn(&str) -> bool) {
         let changes: Vec<_> = self
+            .core
             .categories
             .iter()
             .filter_map(|c| {
@@ -68,7 +73,7 @@ impl SlintApp {
                 (want != c.hidden).then(|| (c.source_id, c.key.clone(), want))
             })
             .collect();
-        let (profile, tab) = (self.profile(), self.state.tab);
+        let (profile, tab) = (self.profile(), self.core.state.tab);
         self.write(
             move |db| db.set_categories_hidden(profile, tab, &changes),
             |a| a.reload_categories(),
@@ -76,7 +81,7 @@ impl SlintApp {
     }
 
     fn save_category_order(&mut self, source: SourceId, keys: Vec<String>) {
-        let (profile, tab) = (self.profile(), self.state.tab);
+        let (profile, tab) = (self.profile(), self.core.state.tab);
         self.write(
             move |db| db.reorder_categories(profile, source, tab, &keys),
             |a| a.reload_categories(),
@@ -85,7 +90,7 @@ impl SlintApp {
 }
 
 fn set_edit(a: &mut SlintApp, on: bool) {
-    a.browse.edit = on;
+    a.core.browse.edit = on;
     a.browse.confirm_group = None;
     a.reload_categories();
 }
@@ -112,14 +117,14 @@ fn bulk(a: &mut SlintApp, what: &str) {
             a.bulk_hidden(|n| !n.to_lowercase().contains(&needle));
         }
         ("reset", Some(s)) => {
-            let (profile, tab) = (a.profile(), a.state.tab);
+            let (profile, tab) = (a.profile(), a.core.state.tab);
             a.write(
                 move |db| db.reset_category_order(profile, s, tab),
                 |a| a.reload_categories(),
             );
         }
         ("sort-az", Some(s)) => {
-            let mut sorted: Vec<_> = a.categories.iter().collect();
+            let mut sorted: Vec<_> = a.core.categories.iter().collect();
             sorted.sort_by_cached_key(|c| c.name.to_lowercase());
             let keys = sorted.iter().map(|c| c.key.clone()).collect();
             a.save_category_order(s, keys);
@@ -141,17 +146,17 @@ pub fn connect(win: &AppWindow) {
     let api = win.global::<BrowseApi>();
     api.on_edit_toggled(|| {
         with_app(|a| {
-            let on = !a.browse.edit;
+            let on = !a.core.browse.edit;
             set_edit(a, on);
         });
     });
     api.on_edit_hide(|i| {
         with_app(|a| {
-            let Some(c) = a.categories.get(i as usize) else {
+            let Some(c) = a.core.categories.get(i as usize) else {
                 return;
             };
             let (s, k, h) = (c.source_id, c.key.clone(), !c.hidden);
-            let (profile, tab) = (a.profile(), a.state.tab);
+            let (profile, tab) = (a.profile(), a.core.state.tab);
             a.write(
                 move |db| db.set_category_hidden(profile, s, tab, &k, h),
                 |a| a.reload_categories(),
@@ -160,11 +165,11 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_edit_pin(|i| {
         with_app(|a| {
-            let Some(c) = a.categories.get(i as usize) else {
+            let Some(c) = a.core.categories.get(i as usize) else {
                 return;
             };
             let (s, k, p) = (c.source_id, c.key.clone(), !c.pinned);
-            let (profile, tab) = (a.profile(), a.state.tab);
+            let (profile, tab) = (a.profile(), a.core.state.tab);
             a.write(
                 move |db| db.set_category_pinned(profile, s, tab, &k, p),
                 |a| a.reload_categories(),
@@ -174,8 +179,8 @@ pub fn connect(win: &AppWindow) {
     api.on_edit_move(|i, d| {
         with_app(|a| {
             let Some(s) = a.single_source() else { return };
-            if move_item(&mut a.categories, i as usize, d) {
-                let keys = a.categories.iter().map(|c| c.key.clone()).collect();
+            if move_item(&mut a.core.categories, i as usize, d) {
+                let keys = a.core.categories.iter().map(|c| c.key.clone()).collect();
                 a.save_category_order(s, keys);
             }
         });
@@ -200,15 +205,15 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_edit_group_move(|i, d| {
         with_app(|a| {
-            if move_item(&mut a.groups, i as usize, d) {
-                let ids: Vec<i64> = a.groups.iter().map(|g| g.id).collect();
+            if move_item(&mut a.core.groups, i as usize, d) {
+                let ids: Vec<i64> = a.core.groups.iter().map(|g| g.id).collect();
                 a.write(move |db| db.reorder_groups(&ids), |a| a.push_sidebar());
             }
         });
     });
     api.on_edit_group_rename(|i| {
         with_app(|a| {
-            if let Some(g) = a.groups.get(i as usize) {
+            if let Some(g) = a.core.groups.get(i as usize) {
                 let (id, name) = (g.id, g.name.clone());
                 groups::open_group_dialog(a, Some(id), name, None);
             }
@@ -216,7 +221,7 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_edit_group_delete(|i| {
         with_app(|a| {
-            let Some(id) = a.groups.get(i as usize).map(|g| g.id) else {
+            let Some(id) = a.core.groups.get(i as usize).map(|g| g.id) else {
                 return;
             };
             if a.browse.confirm_group == Some(id) {

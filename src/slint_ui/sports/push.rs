@@ -6,7 +6,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 pub(super) fn push(a: &SlintApp) {
     let Some(w) = a.win.upgrade() else { return };
-    let v = a.sports.state.view(now(), &local_tz());
+    let v = a.core.sports.view(now(), &local_tz());
     let rows: Vec<SportsRow> = v
         .rows
         .into_iter()

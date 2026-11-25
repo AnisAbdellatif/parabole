@@ -1,10 +1,11 @@
 //! Messages for views with nothing to show (ports `ui/empty_state.rs`).
 use super::groups::request_dialog;
 use crate::slint_ui::callbacks::clear_search;
-use crate::slint_ui::push::MOD_LABEL;
-use crate::slint_ui::state::{Sel, SlintApp, with_app};
+use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi};
+use parabole_core::app::state::Sel;
 use parabole_core::model::{MediaKind, Source};
+use parabole_core::text::MOD_LABEL;
 use parabole_core::worker::Command;
 use slint::ComponentHandle;
 
@@ -48,22 +49,23 @@ fn tab_name(tab: MediaKind) -> &'static str {
 
 impl SlintApp {
     fn failed_sources(&self) -> impl Iterator<Item = &Source> {
-        self.sources
+        self.core
+            .sources
             .iter()
-            .filter(|s| s.last_error.is_some() && !self.refreshing.contains(&s.id))
+            .filter(|s| s.last_error.is_some() && !self.core.refreshing.contains(&s.id))
     }
 
     fn empty_content(&self) -> Content {
-        let tab = tab_name(self.state.tab);
-        if self.sources.is_empty() {
+        let tab = tab_name(self.core.state.tab);
+        if self.core.sources.is_empty() {
             let body = "Paste an M3U link, an Xtream login or pick a playlist file.";
             return Content::new("Add a source", body).with("Add a source", Cta::ManageSources);
         }
-        if !self.search_applied.is_empty() {
-            let body = format!("Nothing in {tab} matches “{}”.", self.search_applied);
+        if !self.core.search_applied.is_empty() {
+            let body = format!("Nothing in {tab} matches “{}”.", self.core.search_applied);
             return Content::new("No results", body).with("Clear search", Cta::ClearSearch);
         }
-        match &self.state.sel {
+        match &self.core.state.sel {
             Some(Sel::Favorites) => {
                 let body = format!("Star an item, or press {MOD_LABEL}D on the selected row.");
                 return Content::new("No favorites yet", body);
@@ -80,22 +82,22 @@ impl SlintApp {
             Some(Sel::Group(_)) => {
                 return Content::new("Empty group", "Right-click an item and pick Add to group.");
             }
-            Some(Sel::Quality(_)) if !self.categories.is_empty() => {
+            Some(Sel::Quality(_)) if !self.core.categories.is_empty() => {
                 return Content::new("No channels here", "Pick another quality in the sidebar.");
             }
             _ => {}
         }
-        if self.categories.is_empty() {
+        if self.core.categories.is_empty() {
             return self.no_categories(tab);
         }
-        match self.state.sel {
+        match self.core.state.sel {
             None => Content::new("Select a category", "Pick one from the sidebar."),
             Some(_) => Content::new("This category is empty", ""),
         }
     }
 
     fn no_categories(&self, tab: &str) -> Content {
-        if !self.refreshing.is_empty() {
+        if !self.core.refreshing.is_empty() {
             let mut c = Content::new("Loading your sources…", "");
             c.busy = true;
             return c;
@@ -133,7 +135,7 @@ pub fn connect(win: &AppWindow) {
             }
             Some(Cta::Retry) => {
                 for id in a.failed_sources().map(|s| s.id).collect::<Vec<_>>() {
-                    a.worker.send(Command::Refresh(id));
+                    a.core.worker.send(Command::Refresh(id));
                 }
             }
             Some(Cta::ManageSources) => request_dialog(a, "sources"),

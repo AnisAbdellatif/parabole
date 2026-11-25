@@ -11,7 +11,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 impl SlintApp {
     pub(super) fn push_guides(&self) {
         let Some(w) = self.win.upgrade() else { return };
-        let rows: Vec<GuideRowItem> = guides::rows(&self.db, now_secs())
+        let rows: Vec<GuideRowItem> = guides::rows(&self.core.db, now_secs())
             .into_iter()
             .map(|g| GuideRowItem {
                 id: g.id as i32,
@@ -25,16 +25,16 @@ impl SlintApp {
         let api = w.global::<DialogApi>();
         api.set_guides_have_added(rows.iter().any(|r| r.removable));
         api.set_guides(ModelRc::new(VecModel::from(rows)));
-        let n = guides::suggested(&self.db).map_or(0, |s| s.len());
+        let n = guides::suggested(&self.core.db).map_or(0, |s| s.len());
         api.set_guide_suggest_count(n as i32);
     }
 
     /// Runs a guide change, sends the commands it returns, reports an error, and refreshes the list.
     /// Returns whether the change succeeded.
     fn guide_action(&mut self, f: impl FnOnce(&Db) -> anyhow::Result<Vec<Command>>) -> bool {
-        let ok = match f(&self.db) {
+        let ok = match f(&self.core.db) {
             Ok(cmds) => {
-                cmds.into_iter().for_each(|c| self.worker.send(c));
+                cmds.into_iter().for_each(|c| self.core.worker.send(c));
                 true
             }
             Err(e) => {
@@ -47,9 +47,9 @@ impl SlintApp {
     }
 
     fn add_suggested(&mut self) {
-        match guides::add_suggested(&self.db) {
+        match guides::add_suggested(&self.core.db) {
             Ok((cmds, text)) => {
-                cmds.into_iter().for_each(|c| self.worker.send(c));
+                cmds.into_iter().for_each(|c| self.core.worker.send(c));
                 self.toast(text);
             }
             Err(e) => self.toast(format!("{e:#}")),

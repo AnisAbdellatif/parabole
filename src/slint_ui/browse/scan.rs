@@ -43,9 +43,9 @@ fn row(id: &str, kind: i32, label: &str) -> SideRow {
 
 impl SlintApp {
     pub(super) fn scan_rows(&self) -> Vec<SideRow> {
-        let paused = self.worker.scan.paused.load(Ordering::Relaxed);
+        let paused = self.core.worker.scan.paused.load(Ordering::Relaxed);
         vec![
-            row("", 0, &header(self.scan_status.as_ref(), paused)),
+            row("", 0, &header(self.core.scan_status.as_ref(), paused)),
             row("scan:choose", 1, "Choose categories…"),
             row(
                 "scan:pause",
@@ -62,7 +62,7 @@ pub fn action(a: &mut SlintApp, id: &str) -> bool {
     match id {
         "scan:choose" => a.open_scan_dialog(),
         "scan:pause" => {
-            a.worker.scan.paused.fetch_xor(true, Ordering::Relaxed);
+            a.core.worker.scan.paused.fetch_xor(true, Ordering::Relaxed);
             a.push_sidebar();
         }
         "scan:rescan" => {
@@ -86,10 +86,10 @@ pub fn action(a: &mut SlintApp, id: &str) -> bool {
 
 /// Stores the scanner status; reloads Smart data only when a scan just finished.
 pub fn on_status(a: &mut SlintApp, s: ScanStatus) {
-    let finished = matches!(a.scan_status, Some(ScanStatus::Running { .. }))
+    let finished = matches!(a.core.scan_status, Some(ScanStatus::Running { .. }))
         && matches!(s, ScanStatus::Idle { .. });
-    a.scan_status = Some(s);
-    if !a.state.smart {
+    a.core.scan_status = Some(s);
+    if !a.core.state.smart {
         return;
     }
     if finished {

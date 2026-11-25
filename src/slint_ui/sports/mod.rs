@@ -1,7 +1,7 @@
 //! Sports tab: asks the worker for matches, shows them, refreshes while live.
 mod push;
 use parabole_core::epg::format;
-use parabole_core::sports::view::state::{SportsState, Update};
+use parabole_core::sports::view::state::Update;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, BrowseApi, Core, SportsApi};
@@ -13,20 +13,10 @@ use std::time::Duration;
 
 const TICK: Duration = Duration::from_secs(60);
 
+#[derive(Default)]
 pub struct SportsArea {
     pub open: bool,
-    pub state: SportsState,
     timer: slint::Timer,
-}
-
-impl SportsArea {
-    pub fn new(settings: SportsSettings) -> Self {
-        Self {
-            open: false,
-            state: SportsState::new(settings),
-            timer: Default::default(),
-        }
-    }
 }
 
 fn local_tz() -> chrono::Local {
@@ -47,13 +37,13 @@ pub fn connect(win: &AppWindow) {
     let api = win.global::<SportsApi>();
     api.on_row_selected(|i| {
         with_app(|a| {
-            a.sports.state.select_row(i, now(), &local_tz());
+            a.core.sports.select_row(i, now(), &local_tz());
             push(a);
         });
     });
     api.on_sport_picked(|i| {
         with_app(|a| {
-            if a.sports.state.pick_sport(i) {
+            if a.core.sports.pick_sport(i) {
                 clear_search(a);
                 request(a);
             }
@@ -61,19 +51,19 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_search_edited(|text| {
         with_app(|a| {
-            a.sports.state.set_search(&text);
+            a.core.sports.set_search(&text);
             push(a);
         });
     });
     api.on_filter_picked(|i| {
         with_app(|a| {
-            a.sports.state.set_filter(i);
+            a.core.sports.set_filter(i);
             push(a);
         });
     });
     api.on_day_step(|d| {
         with_app(|a| {
-            a.sports.state.step_day(d);
+            a.core.sports.step_day(d);
             push(a);
         });
     });
@@ -94,7 +84,7 @@ pub fn connect(win: &AppWindow) {
 }
 
 pub fn open(a: &mut SlintApp) {
-    if !a.sports.state.settings.enabled {
+    if !a.core.sports.settings.enabled {
         return;
     }
     a.sports.open = true;
@@ -106,7 +96,7 @@ pub fn open(a: &mut SlintApp) {
     request(a);
     a.sports.timer.start(slint::TimerMode::Repeated, TICK, || {
         with_app(|a| {
-            if a.sports.open && a.sports.state.wants_tick(now()) {
+            if a.sports.open && a.core.sports.wants_tick(now()) {
                 request(a);
             }
         });
@@ -120,7 +110,7 @@ pub fn leave(a: &mut SlintApp) {
 
 pub fn apply_settings(a: &mut SlintApp, s: SportsSettings) {
     let enabled = s.enabled;
-    if a.sports.state.apply_settings(s) {
+    if a.core.sports.apply_settings(s) {
         clear_search(a);
     }
     if let Some(w) = a.win.upgrade() {
@@ -132,7 +122,7 @@ pub fn apply_settings(a: &mut SlintApp, s: SportsSettings) {
     if enabled {
         request(a);
     } else {
-        super::callbacks::switch_tab(a, a.state.tab as i32);
+        super::callbacks::switch_tab(a, a.core.state.tab as i32);
     }
 }
 
@@ -140,7 +130,7 @@ pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
     let Event::Sports(u) = ev else {
         return Some(ev);
     };
-    match a.sports.state.on_update(u, now()) {
+    match a.core.sports.on_update(u, now()) {
         Update::Ignored { reload } => {
             if reload {
                 request(a);
@@ -152,7 +142,7 @@ pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
 }
 
 fn request(a: &mut SlintApp) {
-    let cmd = a.sports.state.request();
-    a.worker.send(cmd);
+    let cmd = a.core.sports.request();
+    a.core.worker.send(cmd);
     push(a);
 }

@@ -8,12 +8,12 @@ use parabole_core::model::StreamRow;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 pub fn open(a: &mut SlintApp, row: &StreamRow) {
-    a.epg.guide = Some(OpenGuide::new(row));
+    a.core.guide = Some(OpenGuide::new(row));
     push(a);
 }
 
 pub fn close(a: &mut SlintApp) {
-    a.epg.guide = None;
+    a.core.guide = None;
     push(a);
 }
 
@@ -23,11 +23,11 @@ pub fn push(a: &SlintApp) {
         return;
     };
     let api = win.global::<BrowseApi>();
-    let Some(g) = &a.epg.guide else {
+    let Some(g) = &a.core.guide else {
         api.set_guide_open(false);
         return;
     };
-    let v = guide_view(&a.db, g, now_secs());
+    let v = guide_view(&a.core.db, g, now_secs());
     let first = v.scroll_to as i32;
     let items: Vec<GuideItem> = v
         .items

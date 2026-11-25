@@ -13,12 +13,10 @@ mod series;
 mod sidebar;
 mod smart;
 
-use super::state::{Sel, SlintApp, with_app};
+use super::state::{SlintApp, with_app};
 use super::{AppWindow, BrowseApi, EditCat, EditGroup, EpisodeItem, SideRow};
-pub use filters::load_sort;
 pub use grid::GridModel;
-use parabole_core::browse::search_filter::SearchFilter;
-use parabole_core::browse::sort::SortMode;
+use parabole_core::app::state::Sel;
 use parabole_core::worker::Event;
 pub use rows::{RowAction, run as row_action};
 pub use series::open as open_series;
@@ -29,9 +27,6 @@ use std::rc::Rc;
 /// Per-area UI-thread state, stored in `SlintApp`.
 #[derive(Default)]
 pub struct BrowseArea {
-    pub sort: SortMode,
-    pub filter: SearchFilter,
-    pub edit: bool,
     pub edit_filter: String,
     pub confirm_group: Option<i64>,
     pub side_rows: Rc<VecModel<SideRow>>,

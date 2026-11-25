@@ -8,7 +8,7 @@ use std::time::Duration;
 
 impl SlintApp {
     pub(super) fn load_profiles_dialog(&mut self) {
-        self.dialogs.profiles.reset();
+        self.core.dialogs.profiles.reset();
         if let Some(w) = self.win.upgrade() {
             w.global::<DialogApi>().set_profile_new_name("".into());
         }
@@ -18,9 +18,10 @@ impl SlintApp {
     fn push_profile_rows(&self) {
         let Some(w) = self.win.upgrade() else { return };
         let rows: Vec<ProfileRow> = self
+            .core
             .dialogs
             .profiles
-            .rows(&self.profiles, self.state.profile)
+            .rows(&self.core.profiles, self.core.state.profile)
             .into_iter()
             .map(|r| {
                 let others: Vec<SharedString> =
@@ -54,7 +55,7 @@ pub fn connect(win: &AppWindow) {
         with_app(|a| {
             let Some(w) = a.win.upgrade() else { return };
             let name = w.global::<DialogApi>().get_profile_new_name();
-            let Some(res) = profiles::create(&a.db, &name) else {
+            let Some(res) = profiles::create(&a.core.db, &name) else {
                 return;
             };
             w.global::<DialogApi>().set_profile_new_name("".into());
@@ -63,7 +64,7 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_profile_switch(|id| {
         with_app(|a| {
-            let Some(i) = a.profiles.iter().position(|p| p.id == i64::from(id)) else {
+            let Some(i) = a.core.profiles.iter().position(|p| p.id == i64::from(id)) else {
                 return;
             };
             let weak = a.win.clone();
@@ -78,7 +79,12 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_profile_rename_start(|id| {
         with_app(|a| {
-            let Some(name) = a.dialogs.profiles.start_rename(&a.profiles, id.into()) else {
+            let Some(name) = a
+                .core
+                .dialogs
+                .profiles
+                .start_rename(&a.core.profiles, id.into())
+            else {
                 return;
             };
             if let Some(w) = a.win.upgrade() {
@@ -91,19 +97,23 @@ pub fn connect(win: &AppWindow) {
         with_app(|a| {
             let Some(w) = a.win.upgrade() else { return };
             let name = w.global::<DialogApi>().get_profile_rename_text();
-            let res = a.dialogs.profiles.save_rename(&a.db, id.into(), &name);
+            let res = a
+                .core
+                .dialogs
+                .profiles
+                .save_rename(&a.core.db, id.into(), &name);
             a.finish_profile_op(res);
         });
     });
     api.on_profile_rename_cancel(|| {
         with_app(|a| {
-            a.dialogs.profiles.renaming = None;
+            a.core.dialogs.profiles.renaming = None;
             a.push_profile_rows();
         });
     });
     api.on_profile_duplicate(|id| {
         with_app(|a| {
-            if let Some(res) = profiles::duplicate(&a.db, &a.profiles, id.into()) {
+            if let Some(res) = profiles::duplicate(&a.core.db, &a.core.profiles, id.into()) {
                 a.finish_profile_op(res);
             }
         });
@@ -111,9 +121,10 @@ pub fn connect(win: &AppWindow) {
     api.on_profile_delete(|id| {
         with_app(|a| {
             match a
+                .core
                 .dialogs
                 .profiles
-                .delete(&a.db, id.into(), &mut a.state.profile)
+                .delete(&a.core.db, id.into(), &mut a.core.state.profile)
             {
                 Some(res) => a.finish_profile_op(res),
                 None => a.push_profile_rows(),
@@ -122,7 +133,7 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_profile_delete_cancel(|| {
         with_app(|a| {
-            a.dialogs.profiles.confirm = None;
+            a.core.dialogs.profiles.confirm = None;
             a.push_profile_rows();
         });
     });
@@ -131,7 +142,8 @@ pub fn connect(win: &AppWindow) {
             let Ok(idx) = usize::try_from(idx) else {
                 return;
             };
-            let Some(res) = profiles::copy_favorites(&a.db, &a.profiles, to.into(), idx) else {
+            let Some(res) = profiles::copy_favorites(&a.core.db, &a.core.profiles, to.into(), idx)
+            else {
                 return;
             };
             let res = res.map(|text| a.toast(text));

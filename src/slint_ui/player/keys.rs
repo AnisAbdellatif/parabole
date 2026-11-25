@@ -1,5 +1,4 @@
 //! `PlayerApi.key`: parses Slint keys into core `PlayerKey`s and runs the `KeyAction`s.
-use super::super::push::MOD_LABEL;
 use super::super::state::{SlintApp, with_app};
 use super::super::{Core, KeyHint, PlayerApi};
 use super::{carousel, controls, playback};
@@ -9,6 +8,7 @@ use parabole_core::playback::keys::{
     self, KeyAction, KeyCtx, PlayerKey, map_key, seek_target, volume_target,
 };
 use parabole_core::player::PlayerKind;
+use parabole_core::text::MOD_LABEL;
 use parabole_core::worker::Command;
 use slint::platform::Key;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -82,7 +82,7 @@ fn parse(text: &str) -> Option<PlayerKey> {
 }
 
 fn play_embedded(a: &mut SlintApp, stream_id: i64) {
-    a.worker.send(Command::Play {
+    a.core.worker.send(Command::Play {
         profile: a.profile(),
         stream_id,
         kind: Some(PlayerKind::Embedded),

@@ -15,12 +15,11 @@ const TICK: Duration = Duration::from_secs(60);
 #[derive(Default)]
 pub struct EpgArea {
     timer: slint::Timer,
-    pub guide: Option<view::OpenGuide>,
 }
 
 /// Now/next for the live rows; DB errors give an empty map (the line is a hint).
 pub fn row_epg(a: &SlintApp, rows: &[StreamRow]) -> HashMap<i64, NowNext> {
-    view::now_next_for(&a.db, rows, format::now_secs())
+    view::now_next_for(&a.core.db, rows, format::now_secs())
 }
 
 pub fn refresh(a: &mut SlintApp) {
@@ -39,8 +38,9 @@ pub fn push_player(a: &SlintApp) {
         return;
     };
     let line = a
+        .core
         .playing_id
-        .map(|id| view::player_line(&a.db, id, format::now_secs()))
+        .map(|id| view::player_line(&a.core.db, id, format::now_secs()))
         .unwrap_or_default();
     win.global::<PlayerApi>().set_epg_now(line.into());
 }

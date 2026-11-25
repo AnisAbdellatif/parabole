@@ -18,12 +18,12 @@ pub struct Toasts {
 
 impl Toasts {
     /// Queues a message and returns its id.
-    pub fn push(&mut self, text: String, now: Instant) -> i32 {
+    pub fn push(&mut self, text: &str, now: Instant) -> i32 {
         self.next += 1;
         let id = self.next;
         self.items.push(Toast {
             id,
-            text,
+            text: text.to_owned(),
             born: now,
         });
         id
@@ -67,7 +67,7 @@ mod tests {
     #[test]
     fn ids_count_up_and_remove_empties() {
         let (mut t, now) = (Toasts::default(), Instant::now());
-        assert_eq!((t.push("a".into(), now), t.push("b".into(), now)), (1, 2));
+        assert_eq!((t.push("a", now), t.push("b", now)), (1, 2));
         t.remove(1);
         assert_eq!(t.items().len(), 1);
         t.remove(2);
@@ -77,8 +77,8 @@ mod tests {
     #[test]
     fn expire_drops_only_toasts_past_the_ttl() {
         let (mut t, now) = (Toasts::default(), Instant::now());
-        let old = t.push("old".into(), now);
-        let fresh = t.push("fresh".into(), now + Duration::from_secs(3));
+        let old = t.push("old", now);
+        let fresh = t.push("fresh", now + Duration::from_secs(3));
         assert!(t.expire(now + Duration::from_millis(3999)).is_empty());
         assert_eq!(t.expire(now + Duration::from_secs(4)), vec![old]);
         assert_eq!(t.expire(now + Duration::from_secs(7)), vec![fresh]);

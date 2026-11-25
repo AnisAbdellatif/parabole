@@ -32,7 +32,7 @@ fn read_fields(a: &SlintApp) -> Option<Fields> {
     let w = a.win.upgrade()?;
     let api = w.global::<DialogApi>();
     Some(Fields {
-        id: a.dialogs.editing,
+        id: a.core.dialogs.editing,
         name: api.get_form_name().into(),
         url: api.get_form_url().into(),
         user: api.get_form_user().into(),
@@ -44,9 +44,9 @@ fn read_fields(a: &SlintApp) -> Option<Fields> {
 
 impl SlintApp {
     pub(super) fn load_sources_dialog(&mut self) {
-        self.dialogs.editing = None;
-        self.dialogs.confirm_source = None;
-        let hours = auto_refresh::hours(&self.db);
+        self.core.dialogs.editing = None;
+        self.core.dialogs.confirm_source = None;
+        let hours = auto_refresh::hours(&self.core.db);
         if let Some(w) = self.win.upgrade() {
             let api = w.global::<DialogApi>();
             reset_form(&api);
@@ -62,11 +62,11 @@ impl SlintApp {
             return;
         }
         let rows: Vec<SourceRow> = dialog::source_rows(
-            &self.db,
-            &self.sources,
-            &self.refreshing,
-            &self.dialogs.checking,
-            self.dialogs.confirm_source,
+            &self.core.db,
+            &self.core.sources,
+            &self.core.refreshing,
+            &self.core.dialogs.checking,
+            self.core.dialogs.confirm_source,
             now_secs(),
         )
         .into_iter()
@@ -96,12 +96,12 @@ impl SlintApp {
     }
 
     pub(super) fn load_source_into_form(&mut self, id: i64) {
-        let Some(s) = self.sources.iter().find(|s| s.id == id) else {
+        let Some(s) = self.core.sources.iter().find(|s| s.id == id) else {
             return;
         };
         let f = fields_of(s);
         let is_xtream = s.kind == parabole_core::model::SourceKind::Xtream;
-        self.dialogs.editing = Some(id);
+        self.core.dialogs.editing = Some(id);
         let Some(w) = self.win.upgrade() else { return };
         let api = w.global::<DialogApi>();
         reset_form(&api);
@@ -123,9 +123,9 @@ impl SlintApp {
         };
         match dialog::submit(fields, self.profile()) {
             Ok(cmds) => {
-                self.dialogs.editing = None;
+                self.core.dialogs.editing = None;
                 for c in cmds {
-                    self.worker.send(c);
+                    self.core.worker.send(c);
                 }
                 if let Some(w) = self.win.upgrade() {
                     reset_form(&w.global::<DialogApi>());
@@ -146,7 +146,7 @@ impl SlintApp {
                     api.set_testing(true);
                     api.set_test_text("".into());
                 }
-                self.worker.send(cmd);
+                self.core.worker.send(cmd);
             }
             Err(e) => self.toast(e),
         }

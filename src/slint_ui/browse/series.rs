@@ -35,6 +35,7 @@ fn season_name(se: &Season) -> String {
 
 pub fn open(a: &mut SlintApp, row: &StreamRow) {
     let xtream = a
+        .core
         .sources
         .iter()
         .any(|s| s.id == row.source_id && s.kind == SourceKind::Xtream);
@@ -53,7 +54,7 @@ pub fn open(a: &mut SlintApp, row: &StreamRow) {
         progress: HashMap::new(),
     });
     reset_cursor(a);
-    a.worker.send(Command::LoadSeries {
+    a.core.worker.send(Command::LoadSeries {
         source: row.source_id,
         key: row.key.clone(),
     });
@@ -121,7 +122,7 @@ fn play_episode(a: &mut SlintApp, episode_id: &str) {
         return;
     };
     if let Some(cmd) = ctx.play_command(a.profile(), source, episode_id) {
-        a.worker.send(cmd);
+        a.core.worker.send(cmd);
     }
 }
 
@@ -145,7 +146,7 @@ fn toggle_watched(a: &mut SlintApp, episode_id: &str, watched: bool) {
         },
         move |a, saved| {
             if let (true, Some((season, number))) = (saved, trakt) {
-                a.worker.send(Command::TraktHistory {
+                a.core.worker.send(Command::TraktHistory {
                     profile,
                     source,
                     series_key,
@@ -164,7 +165,7 @@ fn refresh_progress(a: &mut SlintApp) {
     let Some(source) = a.browse.series.as_ref().map(|s| s.source) else {
         return;
     };
-    if let Ok(map) = a.db.episode_progress(profile, source)
+    if let Ok(map) = a.core.db.episode_progress(profile, source)
         && let Some(s) = a.browse.series.as_mut()
         && s.progress != map
     {

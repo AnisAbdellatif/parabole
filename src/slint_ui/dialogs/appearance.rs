@@ -11,14 +11,14 @@ pub fn commit(a: &mut SlintApp, f: impl FnOnce(&mut Appearance)) {
 }
 
 fn update(a: &mut SlintApp, f: impl FnOnce(&mut Appearance), save: bool) {
-    let mut ap = a.state.appearance.clone();
+    let mut ap = a.core.state.appearance.clone();
     f(&mut ap);
-    a.state.appearance = ap.clamped();
+    a.core.state.appearance = ap.clamped();
     if let Some(w) = a.win.upgrade() {
-        crate::slint_ui::appearance::apply(&a.state.appearance, &w);
+        crate::slint_ui::appearance::apply(&a.core.state.appearance, &w);
     }
     if save {
-        let res = a.state.save(&a.state_path);
+        let res = a.core.state.save(&a.core.state_path);
         a.report(res);
     }
 }
@@ -53,7 +53,7 @@ pub fn connect(win: &AppWindow) {
 impl SlintApp {
     pub(super) fn load_appearance_dialog(&mut self) {
         let Some(w) = self.win.upgrade() else { return };
-        let ap = self.state.appearance.clamped();
+        let ap = self.core.state.appearance.clamped();
         let api = w.global::<AppearanceApi>();
         let swatches: Vec<Color> = ACCENTS.iter().map(|(c, _)| rgb(*c)).collect();
         api.set_swatches(ModelRc::new(VecModel::from(swatches)));

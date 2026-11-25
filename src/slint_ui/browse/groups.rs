@@ -1,6 +1,7 @@
 //! Group actions (ports `ui/group_actions.rs`).
 use crate::slint_ui::BrowseApi;
-use crate::slint_ui::state::{Sel, SlintApp};
+use crate::slint_ui::state::SlintApp;
+use parabole_core::app::state::Sel;
 use parabole_core::model::{SourceId, StreamRow};
 use slint::ComponentHandle;
 use std::time::Duration;
@@ -11,8 +12,8 @@ pub struct GroupCtx {
 }
 
 pub fn refresh_groups(a: &mut SlintApp) {
-    match a.db.groups(a.profile(), a.state.tab) {
-        Ok(g) => a.groups = g,
+    match a.core.db.groups(a.profile(), a.core.state.tab) {
+        Ok(g) => a.core.groups = g,
         Err(e) => a.toast(format!("{e:#}")),
     }
     a.push_sidebar();
@@ -27,7 +28,7 @@ pub fn add_to_group(a: &mut SlintApp, group: i64, row: &StreamRow) {
 }
 
 pub fn remove_from_group(a: &mut SlintApp, row: &StreamRow) {
-    if let Some(Sel::Group(g)) = a.state.sel {
+    if let Some(Sel::Group(g)) = a.core.state.sel {
         let (source, key) = (row.source_id, row.key.clone());
         a.write(
             move |db| db.remove_from_group(g, source, &key),

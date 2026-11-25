@@ -2,8 +2,9 @@
 //! (ports `ui/sidebar_rows.rs`, `ui/sidebar_groups.rs`, the sidebar half of `ui/nav_keys.rs`).
 use super::groups;
 use crate::slint_ui::callbacks::select;
-use crate::slint_ui::state::{Sel, SlintApp, with_app};
+use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, Core, MenuEntry, SideRow};
+use parabole_core::app::state::Sel;
 use parabole_core::browse::sort::SortMode;
 use parabole_core::model::MediaKind;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
@@ -30,7 +31,7 @@ fn matches(label: &str, filter: &str) -> bool {
 
 impl SlintApp {
     pub fn push_sidebar(&self) {
-        if self.state.smart {
+        if self.core.state.smart {
             return self.push_smart_sidebar();
         }
         let Some(win) = self.win.upgrade() else {
@@ -41,11 +42,12 @@ impl SlintApp {
             row(Sel::Favorites.to_id(), 1, "Favorites".into(), -1, 1, false),
             row(Sel::Recent.to_id(), 1, "Recent".into(), -1, 2, false),
         ];
-        if self.state.tab != MediaKind::Live {
+        if self.core.state.tab != MediaKind::Live {
             let id = Sel::Continue.to_id();
             v.push(row(id, 1, "Continue watching".into(), -1, 3, false));
         }
         let groups: Vec<_> = self
+            .core
             .groups
             .iter()
             .filter(|g| matches(&g.name, &filter))
@@ -58,6 +60,7 @@ impl SlintApp {
             v.push(row(id, 2, g.name.clone(), g.count as i32, 0, false));
         }
         let cats: Vec<_> = self
+            .core
             .categories
             .iter()
             .filter(|c| !c.hidden)
@@ -84,7 +87,13 @@ impl SlintApp {
         if groups.is_empty() && cats.is_empty() && !filter.is_empty() {
             v.push(header("No categories match"));
         }
-        let sel_id = self.state.sel.as_ref().map(Sel::to_id).unwrap_or_default();
+        let sel_id = self
+            .core
+            .state
+            .sel
+            .as_ref()
+            .map(Sel::to_id)
+            .unwrap_or_default();
         let at = v
             .iter()
             .position(|r| !sel_id.is_empty() && r.id == sel_id.as_str());
@@ -96,7 +105,7 @@ impl SlintApp {
     }
 
     pub fn show_source_prefix(&self) -> bool {
-        self.state.source.is_none() && self.sources.len() > 1
+        self.core.state.source.is_none() && self.core.sources.len() > 1
     }
 
     pub fn cat_label(&self, c: &parabole_core::model::CategoryRow) -> String {
@@ -120,7 +129,13 @@ impl SlintApp {
         let Some(win) = self.win.upgrade() else {
             return;
         };
-        let id = self.state.sel.as_ref().map(Sel::to_id).unwrap_or_default();
+        let id = self
+            .core
+            .state
+            .sel
+            .as_ref()
+            .map(Sel::to_id)
+            .unwrap_or_default();
         let at = self.browse.side_rows.iter().position(|r| r.id == id);
         let api = win.global::<BrowseApi>();
         if let Some(at) = at {
@@ -146,14 +161,17 @@ fn menu_entries(a: &SlintApp, sel: &Sel) -> Vec<MenuEntry> {
     match sel {
         Sel::Category(s, k) => {
             let pinned = a
+                .core
                 .categories
                 .iter()
                 .any(|c| c.source_id == *s && c.key == *k && c.pinned);
-            let cur =
-                a.db.get_setting(Some(a.profile()), &sort_key(a.state.tab, *s, k))
-                    .ok()
-                    .flatten()
-                    .map_or(SortMode::Provider, |v| SortMode::parse(&v));
+            let cur = a
+                .core
+                .db
+                .get_setting(Some(a.profile()), &sort_key(a.core.state.tab, *s, k))
+                .ok()
+                .flatten()
+                .map_or(SortMode::Provider, |v| SortMode::parse(&v));
             let mut v = vec![
                 entry("hide", "Hide category".into(), 0),
                 entry("pin", if pinned { "Unpin" } else { "Pin to top" }.into(), 0),
@@ -189,7 +207,7 @@ fn prefix_of(name: &str) -> String {
 }
 
 fn menu_picked(a: &mut SlintApp, sel: Sel, id: &str) {
-    let (profile, tab) = (a.profile(), a.state.tab);
+    let (profile, tab) = (a.profile(), a.core.state.tab);
     match (&sel, id) {
         (Sel::Category(s, k), "hide") => {
             let (s, k) = (*s, k.clone());
@@ -201,6 +219,7 @@ fn menu_picked(a: &mut SlintApp, sel: Sel, id: &str) {
         (Sel::Category(s, k), "pin") => toggle_pin(a, *s, k),
         (Sel::Category(s, k), "hidematch") => {
             let name = a
+                .core
                 .categories
                 .iter()
                 .find(|c| c.source_id == *s && c.key == *k)
@@ -218,6 +237,7 @@ fn menu_picked(a: &mut SlintApp, sel: Sel, id: &str) {
         }
         (Sel::Group(g), "rename") => {
             let name = a
+                .core
                 .groups
                 .iter()
                 .find(|x| x.id == *g)
@@ -232,10 +252,11 @@ fn menu_picked(a: &mut SlintApp, sel: Sel, id: &str) {
 
 fn toggle_pin(a: &mut SlintApp, s: i64, k: &str) {
     let pinned = a
+        .core
         .categories
         .iter()
         .any(|c| c.source_id == s && c.key == k && c.pinned);
-    let (profile, tab, k) = (a.profile(), a.state.tab, k.to_owned());
+    let (profile, tab, k) = (a.profile(), a.core.state.tab, k.to_owned());
     a.write(
         move |db| db.set_category_pinned(profile, s, tab, &k, !pinned),
         |a| a.reload_categories(),
@@ -294,7 +315,9 @@ pub fn connect(win: &AppWindow) {
             if step == 0 || order.is_empty() {
                 return;
             }
-            let at = order.iter().position(|s| Some(s) == a.state.sel.as_ref());
+            let at = order
+                .iter()
+                .position(|s| Some(s) == a.core.state.sel.as_ref());
             let next = at.map_or(0, |i| {
                 i.saturating_add_signed(step as isize).min(order.len() - 1)
             });

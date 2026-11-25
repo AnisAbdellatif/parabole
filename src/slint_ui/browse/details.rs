@@ -35,12 +35,13 @@ pub fn cached<'a>(a: &'a SlintApp, key: &Key) -> Option<&'a MediaInfo> {
 /// Sends `LoadInfo` once per key; only Xtream sources have details.
 pub fn request(a: &mut SlintApp, key: &Key) {
     let xtream = a
+        .core
         .sources
         .iter()
         .any(|s| s.id == key.0 && s.kind == SourceKind::Xtream);
     if xtream && !a.browse.info.cache.contains_key(key) && a.browse.info.loading.insert(key.clone())
     {
-        a.worker.send(Command::LoadInfo {
+        a.core.worker.send(Command::LoadInfo {
             source: key.0,
             media: key.1,
             key: key.2.clone(),
@@ -53,7 +54,7 @@ pub fn request_meta(a: &mut SlintApp, key: &Key) {
     let wanted = matches!(key.1, MediaKind::Movie | MediaKind::Series);
     let st = &mut a.browse.info;
     if wanted && !st.meta.contains_key(key) && st.meta_loading.insert(key.clone()) {
-        a.worker.send(Command::LoadMeta {
+        a.core.worker.send(Command::LoadMeta {
             source: key.0,
             media: key.1,
             key: key.2.clone(),

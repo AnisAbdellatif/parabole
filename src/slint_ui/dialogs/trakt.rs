@@ -14,16 +14,16 @@ pub fn connect(win: &AppWindow) {
     api.on_trakt_connect(|| {
         with_app(|a| {
             let p = a.profile();
-            a.worker.send(Command::TraktConnect(p));
+            a.core.worker.send(Command::TraktConnect(p));
         });
     });
     api.on_trakt_cancel(|| {
-        with_app(|a| a.worker.send(Command::TraktCancel));
+        with_app(|a| a.core.worker.send(Command::TraktCancel));
     });
     api.on_trakt_disconnect(|| {
         with_app(|a| {
             let p = a.profile();
-            a.worker.send(Command::TraktDisconnect(p));
+            a.core.worker.send(Command::TraktDisconnect(p));
         });
     });
     api.on_trakt_open(|| {
@@ -63,11 +63,11 @@ fn show(api: &DialogApi, ui: &TraktUi) {
 
 /// Shows the stored sign-in of the current profile; keeps a code the user is still entering.
 pub fn load(a: &mut SlintApp) {
-    let ui = dialog::load(&a.db, a.profile(), &a.dialogs.trakt);
+    let ui = dialog::load(&a.core.db, a.profile(), &a.core.dialogs.trakt);
     if let Some(w) = a.win.upgrade() {
         show(&w.global::<DialogApi>(), &ui);
     }
-    a.dialogs.trakt = ui;
+    a.core.dialogs.trakt = ui;
 }
 
 pub fn on_event(a: &mut SlintApp, update: &TraktUpdate) {
@@ -79,7 +79,7 @@ pub fn on_event(a: &mut SlintApp, update: &TraktUpdate) {
         api.set_trakt_error(r.error.as_str().into());
         show(&api, &r.ui);
     }
-    a.dialogs.trakt = r.ui;
+    a.core.dialogs.trakt = r.ui;
     if let Some(t) = r.toast {
         a.toast(t);
     }

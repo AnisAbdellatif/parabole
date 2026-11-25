@@ -13,7 +13,7 @@ fn set_hits(a: &mut SlintApp, labels: Vec<slint::SharedString>) {
 }
 
 fn start(a: &mut SlintApp) {
-    if let Some(g) = a.epg.guide.as_mut() {
+    if let Some(g) = a.core.guide.as_mut() {
         g.start_pick();
     }
     if let Some(w) = a.win.upgrade() {
@@ -24,24 +24,24 @@ fn start(a: &mut SlintApp) {
 }
 
 fn cancel(a: &mut SlintApp) {
-    if let Some(g) = a.epg.guide.as_mut() {
+    if let Some(g) = a.core.guide.as_mut() {
         g.cancel_pick();
     }
     guide::push(a);
 }
 
 fn query(a: &mut SlintApp, text: &str) {
-    let Some(g) = a.epg.guide.as_mut() else {
+    let Some(g) = a.core.guide.as_mut() else {
         return;
     };
-    match g.search(&a.db, text) {
+    match g.search(&a.core.db, text) {
         Ok(labels) => set_hits(a, labels.into_iter().map(Into::into).collect()),
         Err(e) => a.toast(format!("Guide search failed: {e:#}")),
     }
 }
 
 fn pick(a: &mut SlintApp, i: usize) {
-    let Some(link) = a.epg.guide.as_ref().and_then(|g| g.picked(i)) else {
+    let Some(link) = a.core.guide.as_ref().and_then(|g| g.picked(i)) else {
         return;
     };
     let cmd = link.command();
@@ -49,7 +49,7 @@ fn pick(a: &mut SlintApp, i: usize) {
         move |db| link.save(db),
         move |a, ok| {
             if ok {
-                a.worker.send(cmd);
+                a.core.worker.send(cmd);
             }
         },
     );
@@ -57,13 +57,13 @@ fn pick(a: &mut SlintApp, i: usize) {
 }
 
 fn automatic(a: &mut SlintApp) {
-    let Some(g) = &a.epg.guide else { return };
+    let Some(g) = &a.core.guide else { return };
     let (source, key) = (g.source, g.key.clone());
     a.write_with(
         move |db| pick::unlink(db, source, &key),
         |a, ok| {
             if ok {
-                a.worker.send(pick::unlink_command());
+                a.core.worker.send(pick::unlink_command());
             }
             guide::push(a);
         },

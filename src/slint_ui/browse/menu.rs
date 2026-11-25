@@ -1,7 +1,8 @@
 //! Row context menu (ports `ui/row_menu.rs`, `ui/menu_data.rs`).
 use super::rows::{self, RowAction};
-use crate::slint_ui::state::{Sel, SlintApp, with_app};
+use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi, MenuEntry};
+use parabole_core::app::state::Sel;
 use parabole_core::model::{MediaKind, StreamRow};
 use parabole_core::player::PlayerKind;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -31,7 +32,7 @@ fn separator() -> MenuEntry {
 }
 
 fn in_group(a: &SlintApp) -> bool {
-    matches!(a.state.sel, Some(Sel::Group(_))) && a.search_applied.is_empty()
+    matches!(a.core.state.sel, Some(Sel::Group(_))) && a.core.search_applied.is_empty()
 }
 
 fn entries(a: &mut SlintApp, row: &StreamRow) -> Vec<MenuEntry> {
@@ -54,11 +55,12 @@ fn entries(a: &mut SlintApp, row: &StreamRow) -> Vec<MenuEntry> {
         ),
         item("hide", if row.hidden { "Unhide" } else { "Hide" }),
     ];
-    if row.media == a.state.tab {
+    if row.media == a.core.state.tab {
         v.push(separator());
         v.push(header("ADD TO GROUP"));
         v.extend(
-            a.groups
+            a.core
+                .groups
                 .iter()
                 .map(|g| item(format!("grp:{}", g.id), &g.name)),
         );
@@ -83,7 +85,7 @@ fn entries(a: &mut SlintApp, row: &StreamRow) -> Vec<MenuEntry> {
         item("play:custom", "Custom"),
     ]);
     if row.media == MediaKind::Live {
-        match a.db.alternates(a.profile(), row.id) {
+        match a.core.db.alternates(a.profile(), row.id) {
             Ok(alts) if !alts.is_empty() => {
                 v.push(header("PLAY FROM"));
                 v.extend(

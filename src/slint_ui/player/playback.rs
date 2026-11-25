@@ -2,6 +2,7 @@
 use super::super::Core;
 use super::super::state::{SlintApp, with_app};
 use super::{carousel, sync};
+use parabole_core::app::AppCore;
 use parabole_core::playback::alternate::{Switch, pick_alternate};
 use parabole_core::playback::lifecycle::{self, Opened};
 use parabole_core::playback::session::NextChoice;
@@ -14,8 +15,8 @@ use std::time::{Duration, Instant};
 const TICK: Duration = Duration::from_millis(250);
 
 pub fn on_embed_play(a: &mut SlintApp, play: EmbedPlay) {
-    lifecycle::close_out(a.player.session.as_mut(), &a.worker);
-    a.player.settings = player_settings::load(&a.db);
+    lifecycle::close_out(a.player.session.as_mut(), &a.core.worker);
+    a.player.settings = player_settings::load(&a.core.db);
     let ar = &mut a.player;
     let result = match ar.core.as_mut().filter(|_| ar.video_ready) {
         Some(core) => core.play(&ar.settings, &play.req),
@@ -32,12 +33,12 @@ pub fn on_embed_play(a: &mut SlintApp, play: EmbedPlay) {
             }
             set_playing(a, &p.title, "the built-in player");
             // zaps land here too, so the living row (equalizer) follows the channel
-            a.play_req = p.stream_id;
-            a.playing_id = p.stream_id;
-            a.streams.set_playing(a.playing_id);
+            a.core.play_req = p.stream_id;
+            a.core.playing_id = p.stream_id;
+            a.streams.set_playing(a.core.playing_id);
             crate::slint_ui::epg::push_player(a);
             a.player.session = Some(p.session);
-            a.worker.set_embedded_playing(true);
+            a.core.worker.set_embedded_playing(true);
             carousel::fill_pane(a);
             super::keys::push_help(a);
             a.player.timer.start(slint::TimerMode::Repeated, TICK, || {
@@ -47,23 +48,23 @@ pub fn on_embed_play(a: &mut SlintApp, play: EmbedPlay) {
         }
         Opened::Fallback { toast, command } => {
             a.toast(toast);
-            a.worker.send(*command);
+            a.core.worker.send(*command);
         }
     }
 }
 
 pub fn stop_embedded(a: &mut SlintApp) {
-    lifecycle::close_out(a.player.session.as_mut(), &a.worker);
+    lifecycle::close_out(a.player.session.as_mut(), &a.core.worker);
     if let Some(core) = a.player.core.as_mut() {
         core.stop();
     }
     a.player.session = None;
-    a.worker.set_embedded_playing(false);
+    a.core.worker.set_embedded_playing(false);
     carousel::fill_pane(a);
     a.player.timer.stop();
     a.player.zap.cancel();
     carousel::close(a);
-    a.playing_id = None;
+    a.core.playing_id = None;
     a.streams.set_playing(None);
     super::controls::leave_special_modes(a);
     set_playing(a, "", "");
@@ -98,9 +99,9 @@ pub fn tick(a: &mut SlintApp) {
     }
     let SlintApp {
         player,
-        db,
-        writer,
-        worker,
+        core: AppCore {
+            db, writer, worker, ..
+        },
         ..
     } = a;
     let (Some(core), Some(s)) = (player.core.as_mut(), player.session.as_mut()) else {
@@ -153,7 +154,7 @@ pub fn autonext_choice(a: &mut SlintApp, play_now: bool) {
         .as_mut()
         .and_then(|s| s.autonext_choice(play_now))
     {
-        Some(NextChoice::Play(cmd)) => a.worker.send(*cmd),
+        Some(NextChoice::Play(cmd)) => a.core.worker.send(*cmd),
         Some(NextChoice::Stop) => stop_embedded(a),
         None => {}
     }
@@ -164,19 +165,20 @@ pub fn autonext_choice(a: &mut SlintApp, play_now: bool) {
 fn switch_to_alternate(a: &mut SlintApp, failed: i64) {
     let profile = a.profile();
     let smart = a
+        .core
         .state
         .smart
         .then(|| a.smart_next_variant(failed))
         .flatten()
         .map(|r| (r.id, a.source_name(r.source_id).to_string()));
-    let db = &a.db;
+    let db = &a.core.db;
     let switch = pick_alternate(failed, profile, &mut a.player.switched_to, smart, || {
         db.alternates(profile, failed)
     });
     match switch {
         Some(Switch::Play(cmd, toast)) => {
             a.toast(toast);
-            a.worker.send(*cmd);
+            a.core.worker.send(*cmd);
         }
         Some(Switch::Failed(msg)) => a.toast(msg),
         None => {}

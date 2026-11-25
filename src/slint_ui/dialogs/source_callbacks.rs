@@ -11,15 +11,15 @@ use super::sources::reset_form;
 pub fn connect(win: &AppWindow) {
     let api = win.global::<DialogApi>();
     api.on_sources_refresh(|id| {
-        with_app(|a| a.worker.send(Command::Refresh(id.into())));
+        with_app(|a| a.core.worker.send(Command::Refresh(id.into())));
     });
     api.on_sources_refresh_all(|| {
-        with_app(|a| a.worker.send(Command::RefreshAll(a.profile())));
+        with_app(|a| a.core.worker.send(Command::RefreshAll(a.profile())));
     });
     api.on_sources_check(|id| {
         with_app(|a| {
-            a.dialogs.checking.insert(id.into());
-            a.worker.send(Command::CheckAccount(id.into()));
+            a.core.dialogs.checking.insert(id.into());
+            a.core.worker.send(Command::CheckAccount(id.into()));
             a.push_sources();
         });
     });
@@ -28,18 +28,18 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_sources_delete(|id| {
         with_app(|a| {
-            if a.dialogs.confirm_source == Some(id.into()) {
-                a.dialogs.confirm_source = None;
-                a.worker.send(Command::DeleteSource(id.into()));
+            if a.core.dialogs.confirm_source == Some(id.into()) {
+                a.core.dialogs.confirm_source = None;
+                a.core.worker.send(Command::DeleteSource(id.into()));
             } else {
-                a.dialogs.confirm_source = Some(id.into());
+                a.core.dialogs.confirm_source = Some(id.into());
             }
             a.push_sources();
         });
     });
     api.on_sources_cancel_delete(|| {
         with_app(|a| {
-            a.dialogs.confirm_source = None;
+            a.core.dialogs.confirm_source = None;
             a.push_sources();
         });
     });
@@ -79,7 +79,7 @@ pub fn connect(win: &AppWindow) {
     });
     api.on_form_cancel(|| {
         with_app(|a| {
-            a.dialogs.editing = None;
+            a.core.dialogs.editing = None;
             if let Some(w) = a.win.upgrade() {
                 reset_form(&w.global::<DialogApi>());
             }
