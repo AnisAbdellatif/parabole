@@ -1,12 +1,9 @@
 //! Picking a guide channel by hand for the open guide's stream.
-use super::guide::{self, Open};
+use super::guide;
 use crate::slint_ui::state::{SlintApp, with_app};
 use crate::slint_ui::{AppWindow, BrowseApi};
-use parabole_core::worker::Command;
+use parabole_core::epg::pick;
 use slint::{ComponentHandle, ModelRc, VecModel};
-
-const MIN_CHARS: usize = 2;
-const LIMIT: usize = 50;
 
 fn set_hits(a: &mut SlintApp, labels: Vec<slint::SharedString>) {
     if let Some(w) = a.win.upgrade() {
@@ -17,8 +14,7 @@ fn set_hits(a: &mut SlintApp, labels: Vec<slint::SharedString>) {
 
 fn start(a: &mut SlintApp) {
     if let Some(g) = a.epg.guide.as_mut() {
-        g.picking = true;
-        g.hits.clear();
+        g.start_pick();
     }
     if let Some(w) = a.win.upgrade() {
         w.global::<BrowseApi>().set_guide_query("".into());
@@ -29,49 +25,31 @@ fn start(a: &mut SlintApp) {
 
 fn cancel(a: &mut SlintApp) {
     if let Some(g) = a.epg.guide.as_mut() {
-        g.picking = false;
+        g.cancel_pick();
     }
     guide::push(a);
 }
 
 fn query(a: &mut SlintApp, text: &str) {
-    let text = text.trim();
-    let found = if text.chars().count() < MIN_CHARS {
-        Ok(Vec::new())
-    } else {
-        a.db.search_guide_channels(text, LIMIT)
+    let Some(g) = a.epg.guide.as_mut() else {
+        return;
     };
-    match found {
-        Ok(rows) => {
-            let labels = rows
-                .iter()
-                .map(|(_, guide, ch, name)| format!("{name} — {guide} ({ch})").into())
-                .collect();
-            if let Some(g) = a.epg.guide.as_mut() {
-                g.hits = rows.into_iter().map(|(id, _, ch, _)| (id, ch)).collect();
-            }
-            set_hits(a, labels);
-        }
+    match g.search(&a.db, text) {
+        Ok(labels) => set_hits(a, labels.into_iter().map(Into::into).collect()),
         Err(e) => a.toast(format!("Guide search failed: {e:#}")),
     }
 }
 
 fn pick(a: &mut SlintApp, i: usize) {
-    let Some(Open {
-        source, key, hits, ..
-    }) = &a.epg.guide
-    else {
+    let Some(link) = a.epg.guide.as_ref().and_then(|g| g.picked(i)) else {
         return;
     };
-    let Some((guide_id, channel)) = hits.get(i).cloned() else {
-        return;
-    };
-    let (source, key) = (*source, key.clone());
+    let cmd = link.command();
     a.write_with(
-        move |db| db.set_manual_link(source, &key, guide_id, &channel),
+        move |db| link.save(db),
         move |a, ok| {
             if ok {
-                a.worker.send(Command::RefreshEpg(guide_id));
+                a.worker.send(cmd);
             }
         },
     );
@@ -82,10 +60,10 @@ fn automatic(a: &mut SlintApp) {
     let Some(g) = &a.epg.guide else { return };
     let (source, key) = (g.source, g.key.clone());
     a.write_with(
-        move |db| db.clear_manual_link(source, &key),
+        move |db| pick::unlink(db, source, &key),
         |a, ok| {
             if ok {
-                a.worker.send(Command::RelinkEpg);
+                a.worker.send(pick::unlink_command());
             }
             guide::push(a);
         },

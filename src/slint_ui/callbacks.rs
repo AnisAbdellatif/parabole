@@ -34,7 +34,7 @@ pub(crate) fn select(a: &mut SlintApp, sel: Sel) {
 
 pub(crate) fn switch_tab(a: &mut SlintApp, i: i32) {
     if i == 3 {
-        if a.sports.settings.enabled {
+        if a.sports.state.settings.enabled {
             a.state.smart = false;
         }
         super::sports::open(a);

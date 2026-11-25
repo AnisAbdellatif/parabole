@@ -5,7 +5,9 @@ pub mod format;
 mod fuzzy;
 pub mod matching;
 mod parse;
+pub mod pick;
 mod time;
+pub mod view;
 mod window;
 
 use crate::model::{GuideChannel, Programme};
