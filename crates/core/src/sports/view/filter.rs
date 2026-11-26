@@ -3,7 +3,9 @@ use crate::model::{Match, MatchStatus};
 use crate::sports::merge;
 use chrono::{DateTime, NaiveDate, TimeZone};
 
-pub const LAST_DAY: i64 = 7;
+/// Days the picker reaches, relative to local today: yesterday..tomorrow.
+pub const FIRST_DAY: i64 = -1;
+pub const LAST_DAY: i64 = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Status {
@@ -32,7 +34,7 @@ impl Status {
 
 pub struct Query<'a> {
     pub search: &'a str,
-    /// Days after today (local time); ignored while searching.
+    /// Days after today (local time, negative for past days); ignored while searching.
     pub day: i64,
     pub status: Status,
 }
@@ -84,9 +86,16 @@ pub fn visible<'a, Tz: TimeZone>(
         .filter(|m| match q.status {
             Status::All => true,
             Status::Live => is_live(m),
-            Status::Upcoming => !is_live(m),
+            Status::Upcoming => m.status == MatchStatus::Upcoming,
         })
-        .filter(|m| q.searching() || q.status == Status::Live || day_of(m, now, tz) == q.day)
+        .filter(|m| {
+            let day = day_of(m, now, tz);
+            if q.searching() || q.status == Status::Live {
+                (FIRST_DAY..=LAST_DAY).contains(&day)
+            } else {
+                day == q.day
+            }
+        })
         .filter(|m| {
             let hay = merge::simplify(&format!("{} {} {}", m.home, m.away, m.competition));
             words.iter().all(|w| hay.contains(w.as_str()))
@@ -182,11 +191,12 @@ mod tests {
     }
 
     #[test]
-    fn search_spans_days_folds_accents_and_needs_every_word() {
+    fn search_spans_yesterday_to_tomorrow_folds_accents_and_needs_every_word() {
         let now = ts(16, 10);
         let ms = [
             m("a", "Liga", "Atlético Madrid", ts(16, 18), false),
-            m("d", "Liga", "Atletico Madrid", ts(18, 20), false),
+            m("d", "Liga", "Atletico Madrid", ts(15, 20), false),
+            m("e", "Liga", "Atletico Madrid", ts(18, 20), false),
         ];
         assert_eq!(
             keys(visible(

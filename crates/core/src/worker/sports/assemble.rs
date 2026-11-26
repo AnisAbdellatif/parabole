@@ -36,12 +36,9 @@ pub(super) fn assemble(db: &Db, sport: &Sport, langs: &[String], now: i64) -> Ve
             }
         }
     }
-    base.retain(|m| match m.status {
-        MatchStatus::Live { .. } => true,
-        MatchStatus::Upcoming => {
-            m.kickoff_utc >= now - PAST_S && m.kickoff_utc <= now + AHEAD_DAYS * 86400
-        }
-        MatchStatus::Finished => false,
+    base.retain(|m| {
+        matches!(m.status, MatchStatus::Live { .. })
+            || (m.kickoff_utc >= now - PAST_S && m.kickoff_utc <= now + AHEAD_DAYS * 86400)
     });
     let mut seen = std::collections::HashSet::new();
     base.retain(|m| seen.insert(m.key.clone()));

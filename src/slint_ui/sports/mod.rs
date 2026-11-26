@@ -11,7 +11,7 @@ use push::push;
 use slint::{ComponentHandle, Model};
 use std::time::Duration;
 
-const TICK: Duration = Duration::from_secs(60);
+const TICK: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 pub struct SportsArea {

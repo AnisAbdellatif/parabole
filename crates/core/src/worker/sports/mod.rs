@@ -12,8 +12,9 @@ use chrono::{DateTime, NaiveDate};
 use std::sync::atomic::Ordering;
 
 const TV_HORIZON_S: i64 = 48 * 3600;
-const PAST_S: i64 = 3 * 3600;
-const AHEAD_DAYS: i64 = 7;
+// 48 h each way covers local yesterday..tomorrow in any time zone
+const PAST_S: i64 = 48 * 3600;
+const AHEAD_DAYS: i64 = 2;
 const PRUNE_S: i64 = 3 * 24 * 3600;
 const PROGRESS_EVERY: usize = 20;
 

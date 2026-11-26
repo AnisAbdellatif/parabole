@@ -58,19 +58,19 @@ fn langs(codes: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn drops_finished_and_stale_upcoming_keeps_live() {
+fn keeps_the_days_finished_drops_older_keeps_live() {
     let db = Db::open_in_memory().unwrap();
     put_s365(
         &db,
         &[
             m("s365:1", "A", "B", NOW + H, MatchStatus::Finished),
-            m("s365:2", "C", "D", NOW - 4 * H, MatchStatus::Upcoming),
+            m("s365:2", "C", "D", NOW - 50 * H, MatchStatus::Finished),
             m("s365:3", "E", "F", NOW - 2 * H, MatchStatus::Upcoming),
             m("s365:4", "G", "H", NOW - 10 * H, live()),
         ],
     );
     let out = assemble(&db, &FOOTBALL, &langs(&["en"]), NOW);
-    assert_eq!(keys(&out), ["s365:4", "s365:3"]);
+    assert_eq!(keys(&out), ["s365:4", "s365:3", "s365:1"]);
 }
 
 #[test]
@@ -161,8 +161,8 @@ fn wrong_schema_ignored() {
 fn days_bounds_and_keys() {
     let d = days(NOW);
     assert_eq!(d.first(), Some(&date_of(NOW - PAST_S)));
-    assert_eq!(d.last(), Some(&date_of(NOW + 7 * 86400)));
-    assert_eq!(d.len(), 8);
+    assert_eq!(d.last(), Some(&date_of(NOW + 2 * 86400)));
+    assert_eq!(d.len(), 5);
     let date = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
     assert_eq!(day_key("x", "P", date), "x:P:day:2027-01-15");
     assert_eq!(tv_key("x", "s365:5", Some("GB")), "x:tv:s365:5:GB");

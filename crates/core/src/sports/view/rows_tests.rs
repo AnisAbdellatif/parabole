@@ -85,6 +85,8 @@ fn searching_puts_day_in_sections_across_local_midnight() {
     assert_eq!(r[0].section, "Tomorrow · Nations League");
     assert_eq!(r[0].time, "00:30");
     assert_eq!(day_label(2, now(), &tz()), "Wed 18 Nov");
+    assert_eq!(day_label(-1, now(), &tz()), "Yesterday");
+    assert_eq!(day_label(-2, now(), &tz()), "Sat 14 Nov");
 }
 
 #[test]

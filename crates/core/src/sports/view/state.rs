@@ -10,6 +10,8 @@ use std::fmt::Display;
 
 const SOON_S: i64 = 60;
 const LATE_S: i64 = 3 * 3600;
+/// Refresh even when nothing is happening: late scores, new fixtures, day rollover.
+const IDLE_S: i64 = 5 * 60;
 
 pub struct SportsState {
     pub settings: SportsSettings,
@@ -120,7 +122,7 @@ impl SportsState {
     }
 
     pub fn wants_tick(&self, now: i64) -> bool {
-        wants_tick(&self.matches, now)
+        wants_tick(&self.matches, now) || self.updated_at.is_none_or(|t| now - t >= IDLE_S)
     }
 
     pub fn select_row<Tz: TimeZone>(&mut self, i: i32, now: i64, tz: &Tz) {
@@ -150,7 +152,7 @@ impl SportsState {
     }
 
     pub fn step_day(&mut self, d: i32) {
-        self.day = (self.day + i64::from(d)).clamp(0, filter::LAST_DAY);
+        self.day = (self.day + i64::from(d)).clamp(filter::FIRST_DAY, filter::LAST_DAY);
     }
 
     /// Stores new settings; true when the current sport changed (the search box must be cleared).
@@ -220,7 +222,7 @@ impl SportsState {
             filter: self.status.index(),
             live_count: self.matches.iter().filter(|m| filter::is_live(m)).count() as i32,
             day_label: rows::day_label(self.day, now, tz),
-            can_prev: self.day > 0,
+            can_prev: self.day > filter::FIRST_DAY,
             can_next: self.day < filter::LAST_DAY,
             day_enabled: !q.searching() && self.status != Status::Live,
             empty_text: self.empty_text(q.searching()),

@@ -44,20 +44,23 @@ fn teams(m: &Match) -> String {
     }
 }
 
-/// "Today", "Tomorrow" or "Wed 18 Nov" for `day` days after today.
+/// "Yesterday", "Today", "Tomorrow" or "Wed 18 Nov" for `day` days after today.
 pub fn day_label<Tz: TimeZone>(day: i64, now: i64, tz: &Tz) -> String
 where
     Tz::Offset: std::fmt::Display,
 {
     match day {
+        -1 => "Yesterday".into(),
         0 => "Today".into(),
         1 => "Tomorrow".into(),
         // calendar days, not 86400 s steps: a DST day is 23 or 25 h long
         _ => tz
             .timestamp_opt(now, 0)
             .single()
-            .zip(u64::try_from(day).ok())
-            .and_then(|(t, d)| t.date_naive().checked_add_days(chrono::Days::new(d)))
+            .and_then(|t| {
+                t.date_naive()
+                    .checked_add_signed(chrono::TimeDelta::days(day))
+            })
             .map(|d| d.format("%a %-d %b").to_string())
             .unwrap_or_default(),
     }

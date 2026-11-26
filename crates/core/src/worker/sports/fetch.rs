@@ -7,7 +7,8 @@ use anyhow::Result;
 use reqwest::blocking::Client;
 use std::time::Duration;
 
-const TODAY_TTL_S: i64 = 60;
+// below the UI refresh tick, so every tick refetches today
+const TODAY_TTL_S: i64 = 20;
 const DAY_TTL_S: i64 = 30 * 60;
 const TV_TTL_S: i64 = 6 * 3600;
 const TV_EMPTY_TTL_S: i64 = 3600;

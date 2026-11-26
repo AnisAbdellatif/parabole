@@ -54,8 +54,8 @@ fn tick_only_when_something_is_happening() {
 #[test]
 fn step_day_clamps() {
     let mut s = SportsState::new(settings(&["football"]));
-    s.step_day(-1);
-    assert_eq!(s.day, 0);
+    s.step_day(-100);
+    assert_eq!(s.day, filter::FIRST_DAY);
     s.step_day(100);
     assert_eq!(s.day, filter::LAST_DAY);
     s.step_day(-1);
@@ -137,6 +137,15 @@ fn update_merges_and_prunes_selection() {
 }
 
 #[test]
+fn quiet_list_still_refreshes_every_few_minutes() {
+    let mut s = SportsState::new(settings(&["football"]));
+    assert!(s.wants_tick(0), "never loaded");
+    s.on_update(update("football", vec![], true), 1000);
+    assert!(!s.wants_tick(1000 + IDLE_S - 1));
+    assert!(s.wants_tick(1000 + IDLE_S));
+}
+
+#[test]
 fn request_sets_loading() {
     let mut s = SportsState::new(settings(&["football"]));
     let Command::Sports { sport, langs } = s.request() else {
@@ -174,7 +183,7 @@ fn view_selection_and_flags() {
     let v = s.view(now, &Utc);
     assert_eq!((v.cursor, v.live_count), (0, 1));
     assert_eq!(v.sport_names.len(), 1);
-    assert!(!v.can_prev && v.can_next && v.day_enabled);
+    assert!(v.can_prev && v.can_next && v.day_enabled);
     s.select_row(99, now, &Utc);
     assert_eq!(s.view(now, &Utc).cursor, -1);
     s.set_filter(1);
