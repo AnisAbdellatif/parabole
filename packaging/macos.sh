@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds dist/Parabole.app and dist/Parabole-<version>-macos-<arch>.dmg. Needs: brew mpv dylibbundler.
-# Signs with Developer ID + notarizes when APPLE_* env vars are set, else ad-hoc signs.
+# Signs with Developer ID when APPLE_CERTIFICATE is set (else ad-hoc) and notarizes with the
+# App Store Connect API key in ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID.
 set -eu
 cd "$(dirname "$0")/.."
 NAME="Parabole"
@@ -55,6 +56,10 @@ if [ -n "${APPLE_CERTIFICATE:-}" ]; then
   security set-keychain-settings -lut 3600 "$KC"
   security unlock-keychain -p "$KCPASS" "$KC"
   security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+  rm "$RUNNER_TEMP/cert.p12"
+  # The chain to Apple's root; codesign won't sign without it.
+  curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/g2.cer"
+  security import "$RUNNER_TEMP/g2.cer" -k "$KC"
   security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPASS" "$KC" >/dev/null
   security list-keychains -d user -s "$KC" login.keychain
   IDENTITY=$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(Developer ID Application.*\)"/\1/p' | head -1)
@@ -67,9 +72,11 @@ STAGE=$(mktemp -d)
 cp -R "$APP" "$STAGE/" && ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 
-if [ -n "${APPLE_CERTIFICATE:-}" ] && [ -n "${APPLE_ID:-}" ]; then
+if [ -n "${APPLE_CERTIFICATE:-}" ] && [ -n "${ASC_KEY_P8:-}" ]; then
   codesign --force --sign "$IDENTITY" --timestamp "$DMG"
-  xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+  printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc_key.p8"
+  xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/asc_key.p8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
+  rm "$RUNNER_TEMP/asc_key.p8"
   xcrun stapler staple "$DMG"
 fi
 echo "built $DMG"
