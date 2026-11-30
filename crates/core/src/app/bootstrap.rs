@@ -41,6 +41,7 @@ fn open(path: &Path, state_file: &str, wake: Repaint) -> Result<AppCore> {
     state.profile.get_or_insert(default_profile);
     let sports = SportsState::new(sports_settings::load(&db));
     Ok(AppCore {
+        update: None,
         db,
         writer,
         worker,

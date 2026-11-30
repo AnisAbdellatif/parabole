@@ -41,6 +41,9 @@ fn apply(a: &mut SlintApp, effect: UiEffect) {
             super::epg::push_player(a);
         }
         UiEffect::ScanStatus(s) => super::browse::scan::on_status(a, s),
+        UiEffect::Quit => {
+            let _ = slint::quit_event_loop();
+        }
     }
 }
 

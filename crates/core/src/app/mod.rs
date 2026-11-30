@@ -10,6 +10,7 @@ pub mod reload;
 pub mod state;
 pub mod text;
 pub mod toasts;
+mod update;
 
 use crate::db::Db;
 use crate::db::writer::Writer;
@@ -52,6 +53,8 @@ pub struct AppCore {
     pub dialogs: DialogState,
     /// The guide panel's open channel.
     pub guide: Option<OpenGuide>,
+    /// A newer release found by the update check, waiting for the user to install it.
+    pub update: Option<crate::update::Offer>,
 }
 
 impl AppCore {

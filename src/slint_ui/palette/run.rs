@@ -1,4 +1,5 @@
 //! Runs a chosen palette entry. Slint callbacks are invoked deferred: we are inside `with_app`.
+use crate::slint_ui::VERSION;
 use crate::slint_ui::dialogs::appearance::commit;
 use crate::slint_ui::state::SlintApp;
 use crate::slint_ui::{AppWindow, Core, DialogApi, PlayerApi};
@@ -51,6 +52,20 @@ impl SlintApp {
             Effect::SelectCategory(source, key) => {
                 crate::slint_ui::callbacks::select(self, Sel::Category(source, key))
             }
+            Effect::CheckUpdates => self.core.worker.send(Command::CheckUpdate {
+                current: VERSION.into(),
+                manual: true,
+            }),
+            Effect::InstallUpdate => match self.core.update.clone() {
+                Some(offer) => {
+                    self.toast(format!("Installing Parabole {}...", offer.version));
+                    self.core.worker.send(Command::InstallUpdate(offer));
+                }
+                None => self.toast("No update found yet. Run Check for updates first."),
+            },
+            Effect::ToggleUpdateChannel => self.core.worker.send(Command::ToggleUpdateChannel {
+                current: VERSION.into(),
+            }),
             Effect::RefreshAll => self.core.worker.send(Command::RefreshAll(self.profile())),
             Effect::CycleThemeMode => commit(self, |s| s.mode = cycle3(s.mode)),
             Effect::CycleDensity => commit(self, |s| s.density = cycle3(s.density)),

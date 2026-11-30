@@ -34,7 +34,11 @@ slint::include_modules!();
 /// The saved UI state file, next to the database.
 const STATE_FILE: &str = "slint-ui.json";
 
+/// The app's own version (core has its own); the update check compares against it.
+pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub fn run() -> Result<()> {
+    parabole_core::update::cleanup();
     fonts::install_fallback();
     // winit finishes launching the app after this; set the icon once the loop runs so it sticks.
     slint::Timer::single_shot(std::time::Duration::ZERO, dock_icon::set);
@@ -110,6 +114,12 @@ pub fn build(path: &std::path::Path) -> Result<AppWindow> {
         a.reload_all();
         epg::install(a);
         a.core.start_auto_refresh(profile);
+        a.core
+            .worker
+            .send(parabole_core::worker::Command::CheckUpdate {
+                current: VERSION.into(),
+                manual: false,
+            });
     });
     win.window().on_close_requested(|| {
         with_app(|a| {

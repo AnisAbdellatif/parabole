@@ -17,6 +17,8 @@ pub enum UiEffect {
         kind: &'static str,
     },
     ScanStatus(ScanStatus),
+    /// The app was replaced by a newer copy that is starting: close this one.
+    Quit,
 }
 
 /// "the built-in player", "mpv", ...
@@ -64,6 +66,7 @@ pub fn reduce(core: &mut AppCore, ev: Event) -> Vec<UiEffect> {
         }
         Event::PlayFailed(msg) | Event::Error(msg) => vec![UiEffect::Toast(msg)],
         Event::ScanStatus(s) => vec![UiEffect::ScanStatus(s)],
+        Event::Update(u) => crate::app::update::reduce(core, u),
         // consumed by the player, browse, dialog, palette and sports areas before they get here
         Event::PlayEmbedded(_)
         | Event::UrlReady(_)

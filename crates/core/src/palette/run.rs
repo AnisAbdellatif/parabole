@@ -16,6 +16,9 @@ pub enum Effect {
     ToggleDock,
     OpenDialog(&'static str),
     SwitchProfile(usize),
+    CheckUpdates,
+    InstallUpdate,
+    ToggleUpdateChannel,
 }
 
 /// `in_other_view`: sports or smart view is showing, so a category pick must leave it.
@@ -39,6 +42,9 @@ pub fn run_entry(entry: Entry, tab: MediaKind, in_other_view: bool) -> Vec<Effec
             Action::ToggleDock => Effect::ToggleDock,
             Action::OpenDialog(n) => Effect::OpenDialog(n),
             Action::SwitchProfile(i) => Effect::SwitchProfile(i),
+            Action::CheckUpdates => Effect::CheckUpdates,
+            Action::InstallUpdate => Effect::InstallUpdate,
+            Action::ToggleUpdateChannel => Effect::ToggleUpdateChannel,
         }],
     }
 }

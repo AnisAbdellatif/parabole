@@ -14,11 +14,13 @@ pub mod sports_settings;
 #[cfg(test)]
 mod tests;
 pub mod trakt;
+mod update;
 
 pub use embed::{EmbedPlay, SeriesCtx, Track, episode_key};
 pub use scan::{ScanControl, ScanStatus};
 pub use sports::SportsUpdate;
 pub use trakt::TraktUpdate;
+pub use update::{UpdateEvent, channel as update_channel};
 
 use crate::db::Db;
 use crate::model::{
@@ -132,11 +134,21 @@ pub enum Command {
         number: i64,
         watched: bool,
     },
+    /// `current` is the running app's version; answered by `Event::Update`.
+    CheckUpdate {
+        current: String,
+        manual: bool,
+    },
+    InstallUpdate(crate::update::Offer),
+    ToggleUpdateChannel {
+        current: String,
+    },
     Quit,
 }
 
 #[derive(Debug)]
 pub enum Event {
+    Update(UpdateEvent),
     Sports(SportsUpdate),
     Trakt(TraktUpdate),
     ScanStatus(ScanStatus),
@@ -336,6 +348,15 @@ impl Worker {
                 Ok(())
             }
             Command::Sports { sport, langs } => self.sports(sport, langs),
+            Command::CheckUpdate { current, manual } => {
+                self.check_update(current, manual);
+                Ok(())
+            }
+            Command::InstallUpdate(offer) => {
+                self.install_update(offer);
+                Ok(())
+            }
+            Command::ToggleUpdateChannel { current } => self.toggle_update_channel(current),
             Command::TraktConnect(p) => self.trakt_job(trakt::Job::Connect(p)),
             Command::TraktCancel => self.trakt_job(trakt::Job::CancelConnect),
             Command::TraktDisconnect(p) => self.trakt_job(trakt::Job::Disconnect(p)),

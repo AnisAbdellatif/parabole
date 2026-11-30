@@ -10,6 +10,9 @@ pub enum Action {
     ToggleDock,
     OpenDialog(&'static str),
     SwitchProfile(usize),
+    CheckUpdates,
+    InstallUpdate,
+    ToggleUpdateChannel,
 }
 
 #[derive(Clone, Debug)]
@@ -39,6 +42,12 @@ pub fn actions(profiles: &[Profile]) -> Vec<(String, Action)> {
         ("Open settings".into(), Action::OpenDialog("settings")),
         ("Open profiles".into(), Action::OpenDialog("profiles")),
         ("Open appearance".into(), Action::OpenDialog("appearance")),
+        ("Check for updates".into(), Action::CheckUpdates),
+        ("Install update".into(), Action::InstallUpdate),
+        (
+            "Switch to beta or stable updates".into(),
+            Action::ToggleUpdateChannel,
+        ),
     ];
     for (i, p) in profiles.iter().enumerate() {
         v.push((

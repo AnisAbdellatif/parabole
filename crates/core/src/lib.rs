@@ -17,4 +17,5 @@ pub mod sources;
 pub mod sports;
 pub mod text;
 pub mod trakt;
+pub mod update;
 pub mod worker;
