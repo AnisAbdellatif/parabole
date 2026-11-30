@@ -2,9 +2,10 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths-ignore: ['docs/**', '**.md', '.memories/**', '.gitattributes', 'graphify-out/**']
   pull_request:
+    branches: [main, dev]
     paths-ignore: ['docs/**', '**.md', '.memories/**', '.gitattributes', 'graphify-out/**']
   # GitHub evicts caches unused for 7 days; a weekly run keeps the cargo cache warm
   schedule:

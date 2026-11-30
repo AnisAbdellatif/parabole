@@ -6,7 +6,7 @@ CI runs macOS, Linux and Windows. Anything you can fail locally, fail locally. D
 `./scripts/preflight.sh` (add the tag, e.g. `./scripts/preflight.sh v0.1.2`, when about to tag). Commit first: it requires a clean tree. It runs, in order:
 - the five CI cargo commands (fmt, clippy and test, all `--workspace`, each with default features and `--no-default-features`);
 - `scripts/check-packaging.sh` (release scripts: syntax under their shebang shell, shellcheck, executable bits, referenced files exist) and `actionlint`;
-- `Cargo.toml` vs `Cargo.lock` version, clean working tree, secrets grep on the diff;
+- `scripts/check-version.sh` (Cargo.toml == Cargo.lock), clean working tree, secrets grep on the diff;
 - with a tag: tag == `Cargo.toml` version, HEAD message has no `[skip ci]`, tag not already on origin, green CI on HEAD.
 
 If `ci.yml` gained a step the script doesn't run, add it to the script, not just here.
@@ -30,3 +30,12 @@ Windows and Linux can't be built from the dev Mac (C dependencies such as aws-lc
 - Wait for the run to finish, then read the result: `until [ "$(gh run view <id> --json status -q .status)" = completed ]; do sleep 15; done; gh run view <id> --json conclusion,jobs -q '.conclusion,(.jobs[]|[.name,.conclusion]|join(" "))'`. Don't pipe `gh run watch` into `tail`: that hides its exit code.
 - Do not report "done" until every job is green. After a release run, also confirm the release has its four assets and the tap got a `parabole <version>` commit.
 - On failure: `gh run view <id> --log-failed`, fix the root cause, then add the missed check to `scripts/preflight.sh` (preferred) or this list, and push again.
+
+## 5. Release path
+Betas are cut from `dev`, stables from `main`; steps in `docs/releasing.md`. Before tagging, dry-run the release (`gh workflow run release.yml --ref dev`) so build, signing and feed generation have run on that commit.
+
+## Failure log
+Add a row for every red CI or release run (and a checklist item if none would have caught it).
+
+| Date | Run | What failed | Missed check |
+|---|---|---|---|

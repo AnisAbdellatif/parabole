@@ -39,4 +39,11 @@ mod tests {
         assert!(verify(&pk, &sig, b"payloae").is_err());
         assert!(verify(&pk, "zz", b"payload").is_err());
     }
+
+    #[test]
+    fn release_workflow_signature_verifies_with_the_embedded_key() {
+        let sig = include_str!("fixtures/payload.sig");
+        let data = include_bytes!("fixtures/payload.txt");
+        verify(crate::update::PUBLIC_KEY_HEX, sig, data).unwrap();
+    }
 }

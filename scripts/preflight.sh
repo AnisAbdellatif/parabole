@@ -19,9 +19,7 @@ step "release scripts"
 if command -v actionlint >/dev/null; then actionlint || bad "actionlint"; else echo "skip: actionlint missing"; fi
 
 step "version and lockfile"
-ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-lock=$(awk '/^name = "parabole"$/ {getline; gsub(/[^0-9.]/, ""); print; exit}' Cargo.lock)
-[ "$ver" = "$lock" ] || bad "Cargo.toml $ver != Cargo.lock $lock"
+ver=$(./scripts/check-version.sh) || bad "Cargo.toml and Cargo.lock disagree"
 [ -z "$(git status --porcelain)" ] || { bad "working tree not clean (commit or discard)"; git status --short; }
 
 step "secrets in the diff vs origin/main"

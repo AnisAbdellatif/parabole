@@ -20,5 +20,5 @@ Rust IPTV player. Cargo workspace: `crates/core` (`parabole-core`, everything UI
 - Never log or display Xtream credentials (they are inside stream URLs).
 - Playlist content is untrusted input: validate URLs before handing them to a player; never run commands through a shell.
 - Tests live next to the code (`#[cfg(test)] mod tests` or a sibling `tests.rs`); fixtures in `tests/fixtures/`.
-- Before every `git push`: go through `docs/pre-push-checklist.md`, then push and watch CI to green.
+- Before every `git push`: go through `docs/pre-push-checklist.md`, then push and watch CI to green. Log every red CI or release run in its failure log (add a checklist item if none would have caught it). Releases: `docs/releasing.md`.
 - Before finishing: `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` all clean (also with `--workspace ... --no-default-features` when shared code changed).

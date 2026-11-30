@@ -9,14 +9,47 @@ on:
       - '.github/workflows/release.yml'
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  plan:
+    # Gates everything: tag shape, tag == Cargo.toml/Cargo.lock version, branch (beta from dev, stable from main), not released yet.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(scripts/check-version.sh)
+          pre=false; [[ $version == *-* ]] && pre=true
+          { echo "version=$version"; echo "tag=v$version"; echo "prerelease=$pre"; } >> "$GITHUB_OUTPUT"
+          [[ $GITHUB_REF == refs/tags/v* ]] || { echo "not a tag run: dry run of v$version, nothing will be published"; exit 0; }
+          scripts/check-version.sh "$GITHUB_REF_NAME" >/dev/null
+          branch=main; [ "$pre" = true ] && branch=dev
+          git merge-base --is-ancestor "$GITHUB_SHA" "origin/$branch" ||
+            { echo "::error::$GITHUB_REF_NAME is not on $branch (betas are cut from dev, stables from main)"; exit 1; }
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft -q '.isDraft' 2>/dev/null | grep -q false; then
+            echo "::error::a published release for $GITHUB_REF_NAME exists already"; exit 1
+          fi
+
   macos:
+    needs: plan
+    permissions:
+      contents: read
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -42,6 +75,9 @@ jobs:
           if-no-files-found: error
 
   windows:
+    needs: plan
+    permissions:
+      contents: read
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
@@ -66,6 +102,9 @@ jobs:
           if-no-files-found: error
 
   linux:
+    needs: plan
+    permissions:
+      contents: read
     runs-on: ubuntu-22.04 # oldest supported LTS runner keeps the AppImage's glibc requirement low
     timeout-minutes: 60
     steps:
@@ -87,38 +126,79 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [macos, windows, linux]
+    needs: [plan, macos, windows, linux]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
       attestations: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Tag must match Cargo.toml version
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME != v$version"; exit 1; }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
           merge-multiple: true
       - run: cd artifacts && sha256sum -- * > SHA256SUMS
+      - name: Sign and build the update feed item (dry runs without the key use a throwaway one)
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            [ "$IS_TAG" = false ] || { echo "::error::UPDATE_SIGNING_KEY secret is missing"; exit 1; }
+            UPDATE_SIGNING_KEY=$(openssl genpkey -algorithm ed25519)
+            export UPDATE_SIGNING_KEY
+          fi
+          scripts/make-feed.sh "$TAG" artifacts feed-item.json
+          cat feed-item.json
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: env.IS_TAG == 'true'
         with:
           subject-path: artifacts/*
       - name: Publish GitHub release
+        if: env.IS_TAG == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --title "Parabole ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            scripts/upload-release-assets.sh "$TAG" artifacts/*
+          else
+            flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            gh release create "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --title "Parabole ${TAG#v}" --generate-notes --verify-tag "${flags[@]}"
+          fi
+      - name: Publish the feed (after the assets exist; stables also go to the beta feed)
+        if: env.IS_TAG == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$url" gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "$url" pages
+          else
+            git init -q -b gh-pages pages && git -C pages remote add origin "$url"
+          fi
+          mkdir -p pages/updates
+          cp feed-item.json pages/updates/beta.json
+          [ "$PRERELEASE" = true ] || cp feed-item.json pages/updates/stable.json
+          touch pages/.nojekyll
+          cd pages
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "feed: $TAG"
+          git push origin gh-pages
 
   tap:
     # Bumps the Homebrew cask in AnisAbdellatif/homebrew-tap once the release exists.
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
-    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v') && needs.plan.outputs.prerelease == 'false'
+    needs: [plan, publish]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
