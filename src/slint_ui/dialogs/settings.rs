@@ -83,6 +83,7 @@ impl SlintApp {
         api.set_set_detected("".into());
         self.push_guides();
         super::trakt::load(self);
+        super::updates::load(self);
     }
 
     fn save_settings_dialog(&mut self) -> Result<(), String> {

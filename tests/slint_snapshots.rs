@@ -521,6 +521,12 @@ fn snapshots() {
         d.set_trakt_user("anis".into());
         d.set_trakt_state(2);
     });
+    s.dialog_view("settings", "settings-updates", |d| {
+        d.set_settings_tab(6);
+        d.set_update_version("0.3.0-beta.1".into());
+        d.set_update_channel(1);
+        d.set_update_offer("0.3.0-beta.2".into());
+    });
     s.series_screen();
     s.details_screen();
     s.player_screens();

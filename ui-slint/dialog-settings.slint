@@ -123,6 +123,39 @@ component ServicesTab inherits VerticalLayout {
     }
 }
 
+component UpdatesTab inherits VerticalLayout {
+    spacing: 12px;
+    FormRow {
+        label: "Version";
+        Text {
+            text: DialogApi.update-version + (DialogApi.update-channel == 1 ? " (beta)" : " (stable)");
+            color: Theme.text;
+            font-size: Theme.fs-md;
+            vertical-alignment: center;
+        }
+    }
+    FormRow {
+        label: "Channel";
+        HorizontalLayout {
+            alignment: start;
+            Segmented {
+                options: ["Stable", "Beta"];
+                current: DialogApi.update-channel;
+                changed(i) => { DialogApi.update-set-channel(i); }
+            }
+        }
+    }
+    FormRow {
+        label: "";
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            DButton { text: DialogApi.update-checking ? "Checking..." : "Check for updates"; enabled: !DialogApi.update-checking; clicked => { DialogApi.update-check(); } }
+            if DialogApi.update-offer != "": DButton { text: "Install " + DialogApi.update-offer; kind: 1; clicked => { DialogApi.update-install(); } }
+        }
+    }
+}
+
 export component SettingsDialog inherits DialogFrame {
     title: "Settings";
     card-width: 560px;
@@ -130,7 +163,7 @@ export component SettingsDialog inherits DialogFrame {
         padding: 16px;
         padding-bottom: 0px;
         tabs := Segmented {
-            options: ["Playback", "Players", "Appearance", "Sports", "TV guides", "Services"];
+            options: ["Playback", "Players", "Appearance", "Sports", "TV guides", "Services", "Updates"];
             current: DialogApi.settings-tab;
             changed(i) => { DialogApi.settings-tab = i; }
         }
@@ -142,14 +175,15 @@ export component SettingsDialog inherits DialogFrame {
         if DialogApi.settings-tab == 2: AppearancePane { }
         if DialogApi.settings-tab == 3: SportsTab { }
         if DialogApi.settings-tab == 4: GuidesTab { }
-    if DialogApi.settings-tab == 5: ServicesTab { }
+        if DialogApi.settings-tab == 5: ServicesTab { }
+        if DialogApi.settings-tab == 6: UpdatesTab { }
     }
-    if DialogApi.settings-tab != 2 && DialogApi.settings-tab != 4: DialogFooter {
+    if DialogApi.settings-tab != 2 && DialogApi.settings-tab != 4 && DialogApi.settings-tab != 6: DialogFooter {
         DButton { text: "Cancel"; clicked => { DialogApi.close(); } }
         DButton { text: "Save"; kind: 1; clicked => { DialogApi.settings-save(); } }
     }
-    if DialogApi.settings-tab == 2 || DialogApi.settings-tab == 4: DialogFooter {
-        Text { text: "Applied immediately"; color: Theme.text-dim; font-size: Theme.fs-sm; vertical-alignment: center; horizontal-stretch: 1; }
+    if DialogApi.settings-tab == 2 || DialogApi.settings-tab == 4 || DialogApi.settings-tab == 6: DialogFooter {
+        Text { text: DialogApi.settings-tab == 6 ? "" : "Applied immediately"; color: Theme.text-dim; font-size: Theme.fs-sm; vertical-alignment: center; horizontal-stretch: 1; }
         DButton { text: "Done"; clicked => { DialogApi.close(); } }
     }
 }
