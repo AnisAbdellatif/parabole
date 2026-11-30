@@ -62,6 +62,8 @@ struct Game {
 
 #[derive(Deserialize)]
 struct Competitor {
+    #[serde(default)]
+    id: i64,
     name: String,
     #[serde(default)]
     score: Option<f64>,
@@ -82,6 +84,16 @@ struct TvGame {
 #[derive(Deserialize)]
 struct Network {
     name: String,
+}
+
+fn logo(c: &Competitor) -> String {
+    if c.id == 0 {
+        return String::new();
+    }
+    format!(
+        "https://imagecache.365scores.com/image/upload/f_png,w_64,h_64,c_limit/v1/Competitors/{}",
+        c.id
+    )
 }
 
 fn score(c: &Competitor) -> String {
@@ -118,6 +130,8 @@ fn to_match(g: Game, competition: String) -> Option<Match> {
     Some(Match {
         key: format!("s365:{}", g.id),
         competition,
+        home_logo: logo(&g.home_competitor),
+        away_logo: logo(&g.away_competitor),
         home: g.home_competitor.name,
         away: g.away_competitor.name,
         kickoff_utc,

@@ -49,6 +49,18 @@ struct Event {
 struct Team {
     #[serde(rename = "Nm")]
     name: String,
+    #[serde(default, rename = "Img")]
+    img: String,
+}
+
+fn logo(t: &Team) -> String {
+    if t.img.is_empty() || t.img.contains("..") {
+        return String::new();
+    }
+    format!(
+        "https://lsm-static-prod.livescore.com/medium/{}",
+        t.img.trim_start_matches('/')
+    )
 }
 
 #[derive(Deserialize)]
@@ -98,8 +110,9 @@ fn broadcasts(media: HashMap<String, Vec<serde_json::Value>>) -> Vec<Broadcast> 
 }
 
 fn to_match(e: Event, competition: &str) -> Option<Match> {
-    let home = e.t1.into_iter().next()?.name;
-    let away = e.t2.into_iter().next()?.name;
+    let (h, a) = (e.t1.into_iter().next()?, e.t2.into_iter().next()?);
+    let (home_logo, away_logo) = (logo(&h), logo(&a));
+    let (home, away) = (h.name, a.name);
     let kickoff_utc = chrono::NaiveDateTime::parse_from_str(&e.start.to_string(), "%Y%m%d%H%M%S")
         .ok()?
         .and_utc()
@@ -124,6 +137,8 @@ fn to_match(e: Event, competition: &str) -> Option<Match> {
         kickoff_utc,
         status,
         broadcasts: broadcasts(e.media),
+        home_logo,
+        away_logo,
     })
 }
 

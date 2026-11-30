@@ -148,6 +148,8 @@ mod tests {
                 MatchStatus::Upcoming
             },
             broadcasts: vec![],
+            home_logo: String::new(),
+            away_logo: String::new(),
         }
     }
 

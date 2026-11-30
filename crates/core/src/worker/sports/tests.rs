@@ -19,6 +19,8 @@ fn m(key: &str, home: &str, away: &str, kickoff: i64, status: MatchStatus) -> Ma
         kickoff_utc: kickoff,
         status,
         broadcasts: vec![],
+        home_logo: String::new(),
+        away_logo: String::new(),
     }
 }
 

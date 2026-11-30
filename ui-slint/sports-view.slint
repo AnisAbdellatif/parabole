@@ -79,8 +79,16 @@ component MatchRow inherits Rectangle {
                     horizontal-stretch: 1;
                     alignment: center;
                     spacing: 3px;
-                    Text { text: root.item.home; font-size: Theme.fs-md; color: Theme.text; overflow: elide; }
-                    if root.item.away != "": Text { text: root.item.away; font-size: Theme.fs-md; color: Theme.text; overflow: elide; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if root.item.away != "": Image { width: 16px; height: 16px; source: root.item.home-logo; image-fit: contain; }
+                        Text { text: root.item.home; font-size: Theme.fs-md; color: Theme.text; overflow: elide; }
+                    }
+                    if root.item.away != "": HorizontalLayout {
+                        spacing: 6px;
+                        Image { width: 16px; height: 16px; source: root.item.away-logo; image-fit: contain; }
+                        Text { text: root.item.away; font-size: Theme.fs-md; color: Theme.text; overflow: elide; }
+                    }
                 }
                 if root.item.home-score != "" && root.item.away != "": VerticalLayout {
                     width: 24px;

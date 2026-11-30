@@ -10,6 +10,8 @@ fn m(key: &str, status: MatchStatus, kickoff_utc: i64) -> Match {
         kickoff_utc,
         status,
         broadcasts: vec![],
+        home_logo: String::new(),
+        away_logo: String::new(),
     }
 }
 

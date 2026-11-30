@@ -89,6 +89,13 @@ pub fn connect(win: &AppWindow) {
     });
 }
 
+/// Repaints rows so logos that just finished loading appear.
+pub fn logos_ready(a: &SlintApp) {
+    if a.sports.open {
+        push(a);
+    }
+}
+
 pub fn open(a: &mut SlintApp) {
     if !a.core.sports.settings.enabled {
         return;

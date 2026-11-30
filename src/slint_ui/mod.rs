@@ -69,6 +69,7 @@ pub fn build(path: &std::path::Path) -> Result<AppWindow> {
                     None => a.images.fail(url.clone(), size),
                 }
                 a.streams.image_ready(&url);
+                sports::logos_ready(a);
             });
         });
     });
