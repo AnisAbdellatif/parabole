@@ -12,6 +12,12 @@ The `plan` job of `.github/workflows/release.yml` checks that first. Then macOS,
 4. Dry run: `gh workflow run release.yml --ref dev`; wait for green.
 5. Tag that commit and push the tag: `git tag v0.3.0-beta.1 && git push origin v0.3.0-beta.1`. Watch the run to the end.
 
+## Assets per OS
+- **macOS:** notarized and stapled `Parabole-<v>-macos-arm64.dmg` (arm64 only; universal would need an x86_64 libmpv). The self-updater reads it.
+- **Windows:** per-user Inno Setup `Parabole-<v>-windows-x64-setup.exe` (no UAC; `AppId` in `packaging/windows/installer.iss` must never change) plus the portable `...-windows-x64.zip`, which the self-updater reads. Unsigned: SmartScreen warns until we sign (`references/signing.md` of the release-pipeline skill). The file version is `X.Y.Z.slot` (slot = beta number, 99 = stable).
+- **Linux:** `Parabole-<v>-x86_64.AppImage` (the self-updater replaces it), `...-linux-x86_64.tar.gz` and `Parabole-<v>-amd64.deb` (bundled libmpv under `/opt/parabole`; a beta's deb version is `X.Y.Z~beta.N` so the stable upgrades it; one package name, so a beta deb replaces a stable one). deb and tar.gz installs are not self-updated: the app saves the AppImage-less download to Downloads.
+- The Linux job runs on `ubuntu-22.04` for the glibc floor. GitHub deprecates that image from 2026-09-17 and removes it 2027-04-17: before then move the job into a `container: ubuntu:22.04` on a newer runner.
+
 ## What each destination does with a beta
 - **GitHub release:** marked pre-release, never "latest".
 - **Update feed:** `https://anisabdellatif.github.io/parabole/updates/beta.json` gets every release; `stable.json` only stables. A stable therefore also reaches beta users once it is newer than their beta.

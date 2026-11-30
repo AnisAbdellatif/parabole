@@ -78,5 +78,6 @@ if [ -n "${APPLE_CERTIFICATE:-}" ] && [ -n "${ASC_KEY_P8:-}" ]; then
   xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/asc_key.p8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
   rm "$RUNNER_TEMP/asc_key.p8"
   xcrun stapler staple "$DMG"
+  xcrun stapler validate "$DMG"
 fi
 echo "built $DMG"

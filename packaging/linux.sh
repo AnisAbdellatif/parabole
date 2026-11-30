@@ -25,3 +25,30 @@ for f in packaging/icons/linux/*.png; do set -- "$@" --icon-file "$f"; done
   --output appimage
 mv Parabole-*.AppImage "dist/Parabole-$VERSION-$ARCH.AppImage"
 echo "built dist/Parabole-$VERSION-$ARCH.AppImage"
+
+# tar.gz: the AppDir as is (libmpv bundled), runnable via usr/bin/parabole.
+tar -czf "dist/Parabole-$VERSION-linux-$ARCH.tar.gz" --transform 's|^AppDir|Parabole|' AppDir
+
+# .deb: same tree under /opt/parabole. A pre-release needs "~" so the stable sorts after it.
+DEBVER=$(printf '%s' "$VERSION" | sed 's/-/~/')
+dpkg --compare-versions "$DEBVER" lt "${VERSION%%-*}" || [ "$DEBVER" = "$VERSION" ] || { echo "bad deb version $DEBVER"; exit 1; }
+case $ARCH in x86_64) DEBARCH=amd64 ;; aarch64) DEBARCH=arm64 ;; *) DEBARCH=$ARCH ;; esac
+PKG=$(mktemp -d)
+mkdir -p "$PKG/opt" "$PKG/usr/bin" "$PKG/usr/share/applications" "$PKG/DEBIAN"
+cp -R AppDir "$PKG/opt/parabole"
+ln -s /opt/parabole/usr/bin/parabole "$PKG/usr/bin/parabole"
+cp -R AppDir/usr/share/icons "$PKG/usr/share/icons"
+cp packaging/parabole.desktop "$PKG/usr/share/applications/parabole.desktop"
+cat > "$PKG/DEBIAN/control" <<CTRL
+Package: parabole
+Version: $DEBVER
+Architecture: $DEBARCH
+Maintainer: Anis Abdellatif <noreply@users.noreply.github.com>
+Section: video
+Priority: optional
+Homepage: https://github.com/AnisAbdellatif/parabole
+Description: IPTV player
+ Browse and play IPTV playlists and Xtream sources.
+CTRL
+dpkg-deb --root-owner-group --build "$PKG" "dist/Parabole-$VERSION-$DEBARCH.deb" >/dev/null
+echo "built dist/Parabole-$VERSION-$DEBARCH.deb and the tar.gz"
