@@ -120,6 +120,8 @@ mod tests {
             home: home.into(),
             away: away.into(),
             kickoff_utc: kickoff,
+            home_logo: String::new(),
+            away_logo: String::new(),
             status: MatchStatus::Upcoming,
             broadcasts: channels
                 .iter()

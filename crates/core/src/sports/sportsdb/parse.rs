@@ -103,6 +103,8 @@ fn to_match(e: Event, leagues: &[(i64, &str)]) -> Option<Match> {
         kickoff_utc: kickoff(&e)?,
         status,
         broadcasts: Vec::new(),
+        home_logo: String::new(),
+        away_logo: String::new(),
     })
 }
 

@@ -245,6 +245,8 @@ impl Shots {
                 live: !score.0.is_empty(),
                 home: home.into(),
                 away: away.into(),
+                home_logo: Default::default(),
+                away_logo: Default::default(),
                 home_score: score.0.into(),
                 away_score: score.1.into(),
                 langs: langs.into(),

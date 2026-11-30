@@ -33,6 +33,8 @@ fn game(key: &str, kickoff: i64, status: MatchStatus, b: Vec<Broadcast>) -> Matc
         kickoff_utc: kickoff,
         status,
         broadcasts: b,
+        home_logo: String::new(),
+        away_logo: String::new(),
     }
 }
 

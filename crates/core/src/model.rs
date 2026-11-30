@@ -321,6 +321,11 @@ pub struct Match {
     pub kickoff_utc: i64,
     pub status: MatchStatus,
     pub broadcasts: Vec<Broadcast>,
+    /// Team crest image URLs (https); empty when the provider has none.
+    #[serde(default)]
+    pub home_logo: String,
+    #[serde(default)]
+    pub away_logo: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

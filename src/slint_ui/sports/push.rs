@@ -1,5 +1,6 @@
 //! Pushes the area's state into `SportsApi`.
 use super::{local_tz, now};
+use crate::slint_ui::images::Size;
 use crate::slint_ui::state::SlintApp;
 use crate::slint_ui::{SportsApi, SportsChannel, SportsRow};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -18,6 +19,8 @@ pub(super) fn push(a: &SlintApp) {
             live: r.live,
             home: r.home.into(),
             away: r.away.into(),
+            home_logo: a.images.get(&r.home_logo, Size::Logo).unwrap_or_default(),
+            away_logo: a.images.get(&r.away_logo, Size::Logo).unwrap_or_default(),
             home_score: r.home_score.into(),
             away_score: r.away_score.into(),
             langs: r.langs.into(),
