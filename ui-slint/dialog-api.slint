@@ -61,6 +61,14 @@ export global DialogApi {
     in-out property <string> trakt-user;
     in-out property <string> trakt-error;
     in-out property <bool> set-trakt-scrobble: true;
+    // Updates: channel 0 stable, 1 beta; offer is the waiting version ("" when none).
+    in-out property <string> update-version;
+    in-out property <int> update-channel: 0;
+    in-out property <string> update-offer;
+    in-out property <bool> update-checking: false;
+    callback update-check();
+    callback update-set-channel(int);
+    callback update-install();
     callback trakt-connect();
     callback trakt-cancel();
     callback trakt-disconnect();

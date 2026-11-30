@@ -8,6 +8,7 @@ mod settings;
 mod source_callbacks;
 mod sources;
 mod trakt;
+mod updates;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, DialogApi};
@@ -28,6 +29,7 @@ pub fn connect(win: &AppWindow) {
     appearance::connect(win);
     scan::connect(win);
     trakt::connect(win);
+    updates::connect(win);
 }
 
 impl SlintApp {
@@ -75,6 +77,10 @@ pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
         Event::Trakt(update) => {
             trakt::on_event(a, &update);
             None
+        }
+        Event::Update(ref u) => {
+            updates::on_event(a, u);
+            Some(ev)
         }
         Event::TestResult(res) => {
             a.set_test_result(res);
