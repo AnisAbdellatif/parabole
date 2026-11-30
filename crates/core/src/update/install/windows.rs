@@ -23,7 +23,8 @@ fn replace_files(zip_bytes: &[u8], dir: &Path) -> Result<()> {
         if entry.is_dir() {
             continue;
         }
-        let Some(name) = entry.name().rsplit(['/', '\\']).next().map(str::to_owned) else {
+        let Ok(full) = entry.name() else { continue };
+        let Some(name) = full.rsplit(['/', '\\']).next().map(str::to_owned) else {
             continue;
         };
         let mut body = Vec::new();

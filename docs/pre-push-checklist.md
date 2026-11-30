@@ -39,3 +39,4 @@ Add a row for every red CI or release run (and a checklist item if none would ha
 
 | Date | Run | What failed | Missed check |
 |---|---|---|---|
+| 2026-11-30 | ci 46337424065 | windows clippy: `zip::ZipFile::name()` returns a Result in zip 9 (Windows-only code) | none: Windows-only code can't compile on the Mac; check the crate's docs.rs signature for every call in a `cfg(windows)` file |
