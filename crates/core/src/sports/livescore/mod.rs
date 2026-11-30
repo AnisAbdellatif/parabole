@@ -10,7 +10,7 @@ use chrono::NaiveDate;
 use reqwest::blocking::Client;
 
 pub const NAME: &str = "LiveScore";
-pub const SCHEMA: i64 = 4;
+pub const SCHEMA: i64 = 5;
 
 pub fn day_url(date: NaiveDate) -> String {
     format!(
