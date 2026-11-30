@@ -32,6 +32,7 @@ pub fn cleanup() {
     windows::cleanup();
 }
 
+#[cfg(not(windows))]
 fn save_download(data: &[u8], offer: &Offer) -> Result<InstallOutcome> {
     let name = offer.url.rsplit('/').next().unwrap_or("Parabole-update");
     let dir = directories::UserDirs::new()
