@@ -201,8 +201,8 @@ jobs:
           git push origin gh-pages
 
   tap:
-    # Bumps the Homebrew cask in AnisAbdellatif/homebrew-tap once the release exists.
-    if: startsWith(github.ref, 'refs/tags/v') && needs.plan.outputs.prerelease == 'false'
+    # Bumps the Homebrew casks in AnisAbdellatif/homebrew-tap once the release exists: a beta moves parabole@beta, a stable both.
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [plan, publish]
     runs-on: ubuntu-24.04
     permissions:
@@ -214,6 +214,7 @@ jobs:
           TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
         run: |
           set -euo pipefail
           version=${TAG#v}
@@ -221,7 +222,8 @@ jobs:
           [ -n "$sha" ] || { echo "::error::no macOS DMG checksum in SHA256SUMS"; exit 1; }
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/AnisAbdellatif/homebrew-tap.git" tap
           cd tap
-          sed -i -E "s/^  version \".*\"/  version \"$version\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/parabole.rb
+          casks=(Casks/parabole@beta.rb); [ "$PRERELEASE" = true ] || casks+=(Casks/parabole.rb)
+          sed -i -E "s/^  version \".*\"/  version \"$version\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" "${casks[@]}"
           git diff --quiet && { echo "cask already at $version"; exit 0; }
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -am "parabole $version"
           git push

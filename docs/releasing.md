@@ -21,7 +21,7 @@ The `plan` job of `.github/workflows/release.yml` checks that first. Then macOS,
 ## What each destination does with a beta
 - **GitHub release:** marked pre-release, never "latest".
 - **Update feed:** `https://anisabdellatif.github.io/parabole/updates/beta.json` gets every release; `stable.json` only stables. A stable therefore also reaches beta users once it is newer than their beta.
-- **Homebrew cask:** stables only.
+- **Homebrew:** `parabole@beta` in the tap follows every release (`brew install --cask anisabdellatif/tap/parabole@beta`; it conflicts with `parabole`); `parabole` moves on stables only. The `tap` job bumps the files; the beta cask file was seeded by hand with 0.3.0-beta.1.
 
 ## Auto-update
 - The app checks its channel's feed on launch (silently) and via the command palette: *Check for updates*, *Install update*, *Switch to beta or stable updates*. Default channel = the installed build's own (a pre-release version is beta). Switching to stable never downgrades: it waits for a stable newer than the installed version.
