@@ -18,6 +18,10 @@ Windows and Linux can't be built from the dev Mac (C dependencies such as aws-lc
 - New dependency: gated to the right target in `Cargo.toml`?
 - New build-time tool or file (build.rs, icons, scripts): does the CI runner have it, and is it in git (`git ls-files <path>`), not only on disk?
 - Release scripts and `release.yml` only run on a tag: `check-packaging.sh` is static only. A new tool installed by a script, a new runner dependency, or a changed `linuxdeploy`/`iconutil` argument needs a read-through against `release.yml`.
+- **Windows-only / Linux-only code you cannot compile here** (confirmed: `cargo clippy --target x86_64-pc-windows-msvc` dies in aws-lc's C build on the Mac): for every call in a `#[cfg(windows)]`/`#[cfg(target_os = "linux")]` file, open the crate's docs.rs page for the exact version and check the signature and return type (`zip` 9: `ZipFile::name()` returns a `Result`). Then ask of every shared helper: is it used on every OS, or `cfg`-gated like the code that uses it? (`save_download` was dead code on Windows; clippy `-D warnings` fails on dead code.)
+- **Byte-exact fixtures** (signed, hashed or compared by checksum): add `path -text` to `.gitattributes`. Windows checkouts convert LF to CRLF and the signature check fails.
+- **A change CI will not run** (only docs, `.md`, `.gitattributes`, `graphify-out` paths): `paths-ignore` skips CI for it. Test it with `gh workflow run ci.yml --ref <branch>`.
+- **Palette actions or other UI strings:** a longer title or new row changes `tests/fixtures/slint-snapshots/palette-*.png`; run `cargo test --workspace` (the snapshot test is part of it), keep titles short, or regenerate the golden on purpose.
 - `/bin/sh` is dash on Linux runners: no arrays, `[[`, or `local` surprises in `#!/bin/sh` scripts.
 
 ## 3. Pushing and tagging rules
@@ -34,7 +38,12 @@ Windows and Linux can't be built from the dev Mac (C dependencies such as aws-lc
 ## 5. Release path
 Betas are cut from `dev`, stables from `main`; steps in `docs/releasing.md`. Before tagging, dry-run the release (`gh workflow run release.yml --ref dev`) so build, signing and feed generation have run on that commit.
 
-New or changed Linux packaging: install the built `.deb` in a clean `docker run --platform linux/amd64 ubuntu:22.04` and run `ldd /opt/parabole/usr/bin/parabole | grep "not found"`; it must print nothing (a missing `Depends:` shows up only there, the dry run cannot see it).
+Artifacts that build green can still not work. After any change to `packaging/` or `release.yml`, dry-run the release, then download its artifacts (`gh run download <id>`) and test them:
+- **`.deb`:** install in a clean `docker run --platform linux/amd64 ubuntu:22.04` (an arm64 container refuses an amd64 deb), then `ldd /opt/parabole/usr/bin/parabole | grep "not found"` must print nothing. Missing `Depends:` for host libs (libasound2, libharfbuzz0b, ...) shows up only there. Pre-release versions use `~` (`dpkg --compare-versions 0.3.0~beta.1 lt 0.3.0`; `linux.sh` asserts it).
+- **`.tar.gz` and AppImage:** extract/run on a clean Linux the same way; they rely on the same host libraries.
+- **Windows `setup.exe` and `.zip`:** both must be in the `windows` artifact; `AppId` in `installer.iss` never changes; the file version is `X.Y.Z.slot` with every field <= 65535. Install and update it on the Windows VM when the installer changed (`scripts/vm`).
+- **macOS `.dmg`:** `stapler validate` passes (the script runs it) and `packaging/verify-macos.sh` is green; unsigned dry runs are ad-hoc signed and will not pass Gatekeeper, only a tag run with the Apple secrets does.
+- **Update feed:** `feed item for <v> written` appears in the `publish` log with a platform key for each of macOS, Windows and Linux AppImage. A signature fixture test in `crates/core/src/update/verify.rs` fails CI if the embedded `PUBLIC_KEY_HEX` and the signing key ever diverge.
 
 ## Failure log
 Add a row for every red CI or release run (and a checklist item if none would have caught it).
