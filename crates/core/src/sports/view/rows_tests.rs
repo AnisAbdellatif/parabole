@@ -55,7 +55,7 @@ fn sections_only_on_group_change() {
         other,
     ];
     let refs: Vec<&Match> = ms.iter().collect();
-    let r = rows(&refs, &[], false, now(), &tz());
+    let r = rows(&refs, &[], &Default::default(), false, now(), &tz());
     let sections: Vec<&str> = r.iter().map(|x| x.section.as_str()).collect();
     assert_eq!(sections, ["Nations League", "", "Serie A"]);
     assert_eq!(
@@ -81,7 +81,7 @@ fn sections_only_on_group_change() {
 fn searching_puts_day_in_sections_across_local_midnight() {
     let ms = [game("a", ts(16, 23, 30), MatchStatus::Upcoming, vec![])];
     let refs: Vec<&Match> = ms.iter().collect();
-    let r = rows(&refs, &[], true, now(), &tz());
+    let r = rows(&refs, &[], &Default::default(), true, now(), &tz());
     assert_eq!(r[0].section, "Tomorrow · Nations League");
     assert_eq!(r[0].time, "00:30");
     assert_eq!(day_label(2, now(), &tz()), "Wed 18 Nov");
@@ -142,7 +142,13 @@ fn details_sub_for_live_and_finished() {
     };
     let (_, sub, _) = details(&game("a", 0, live, vec![]), &[], &tz());
     assert_eq!(sub, "Nations League · Live HT · 0–0");
-    let (_, sub, _) = details(&game("a", 0, MatchStatus::Finished, vec![]), &[], &tz());
+    let done = |h: &str, a: &str| MatchStatus::Finished {
+        home: h.into(),
+        away: a.into(),
+    };
+    let (_, sub, _) = details(&game("a", 0, done("2", "1"), vec![]), &[], &tz());
+    assert_eq!(sub, "Nations League · Finished · 2–1");
+    let (_, sub, _) = details(&game("a", 0, done("", ""), vec![]), &[], &tz());
     assert_eq!(sub, "Nations League · Finished");
 }
 

@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 pub struct RowText {
     pub key: String,
     pub section: String,
+    /// The section is folded: only its header shows, the match itself is hidden.
+    pub collapsed: bool,
     pub time: String,
     pub live: bool,
     pub home: String,
@@ -70,6 +72,7 @@ where
 pub fn rows<Tz: TimeZone>(
     matches: &[&Match],
     langs: &[String],
+    collapsed: &BTreeSet<String>,
     searching: bool,
     now: i64,
     tz: &Tz,
@@ -82,7 +85,9 @@ where
         .iter()
         .map(|m| {
             let g = filter::group(m, searching, now, tz);
-            let section = if prev.as_ref() == Some(&g) {
+            let first = prev.as_ref() != Some(&g);
+            let folded = first && collapsed.contains(&g.1);
+            let section = if !first {
                 String::new()
             } else if searching {
                 format!("{} · {}", day_label(g.0, now, tz), g.1)
@@ -94,6 +99,9 @@ where
                 MatchStatus::Live { clock, home, away } => {
                     (clock.clone(), true, home.clone(), away.clone())
                 }
+                MatchStatus::Finished { home, away } => {
+                    ("FT".into(), false, home.clone(), away.clone())
+                }
                 _ => (
                     fmt(m.kickoff_utc, tz, "%H:%M"),
                     false,
@@ -103,6 +111,7 @@ where
             };
             RowText {
                 key: m.key.clone(),
+                collapsed: folded,
                 section,
                 time,
                 live,
@@ -153,7 +162,10 @@ where
         MatchStatus::Live { clock, home, away } => {
             format!("{} · Live {clock} · {home}–{away}", m.competition)
         }
-        MatchStatus::Finished => format!("{} · Finished", m.competition),
+        MatchStatus::Finished { home, away } if !home.is_empty() && !away.is_empty() => {
+            format!("{} · Finished · {home}–{away}", m.competition)
+        }
+        MatchStatus::Finished { .. } => format!("{} · Finished", m.competition),
         MatchStatus::Upcoming => format!(
             "{} · {}",
             m.competition,

@@ -144,7 +144,9 @@ fn load(db: &Db, sport: &'static Sport, langs: &[String], emit: &dyn Fn(SportsUp
 
     let candidates: Vec<Match> = assemble::assemble(db, sport, langs, now)
         .into_iter()
-        .filter(|m| m.status != MatchStatus::Finished && m.kickoff_utc <= now + TV_HORIZON_S)
+        .filter(|m| {
+            !matches!(m.status, MatchStatus::Finished { .. }) && m.kickoff_utc <= now + TV_HORIZON_S
+        })
         .collect();
     let countries = lang::countries_for(langs);
     fetch::fetch_tv(

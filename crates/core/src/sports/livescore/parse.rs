@@ -111,7 +111,10 @@ fn to_match(e: Event, competition: &str) -> Option<Match> {
             home: goals(&e.tr1),
             away: goals(&e.tr2),
         },
-        _ => MatchStatus::Finished,
+        _ => MatchStatus::Finished {
+            home: goals(&e.tr1),
+            away: goals(&e.tr2),
+        },
     };
     Some(Match {
         key: format!("livescore:{}", e.id),
@@ -168,8 +171,14 @@ mod tests {
             }
         );
         for epr in [2, 3] {
-            let ms = parse_day(&event(&format!(r#""Epr":{epr},"#))).unwrap();
-            assert_eq!(ms[0].status, MatchStatus::Finished);
+            let ms = parse_day(&event(&format!(r#""Epr":{epr},"Tr1":"3","Tr2":"1","#))).unwrap();
+            assert_eq!(
+                ms[0].status,
+                MatchStatus::Finished {
+                    home: "3".into(),
+                    away: "1".into()
+                }
+            );
         }
         assert_eq!(up[0].key, "livescore:7");
         assert_eq!(up[0].competition, "Premier League");

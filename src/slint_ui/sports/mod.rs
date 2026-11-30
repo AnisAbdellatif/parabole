@@ -41,6 +41,12 @@ pub fn connect(win: &AppWindow) {
             push(a);
         });
     });
+    api.on_section_toggled(|i| {
+        with_app(|a| {
+            a.core.sports.toggle_section(i, now(), &local_tz());
+            push(a);
+        });
+    });
     api.on_sport_picked(|i| {
         with_app(|a| {
             if a.core.sports.pick_sport(i) {

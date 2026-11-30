@@ -6,6 +6,7 @@ use crate::sports::registry::{SPORTS, Sport};
 use crate::worker::sports_settings::SportsSettings;
 use crate::worker::{Command, SportsUpdate};
 use chrono::TimeZone;
+use std::collections::BTreeSet;
 use std::fmt::Display;
 
 const SOON_S: i64 = 60;
@@ -24,6 +25,8 @@ pub struct SportsState {
     search: String,
     day: i64,
     status: Status,
+    /// Folded competitions, by name; kept across days and refreshes for the session.
+    collapsed: BTreeSet<String>,
 }
 
 /// What a worker update did to the state.
@@ -61,7 +64,7 @@ pub fn wants_tick(matches: &[Match], now: i64) -> bool {
     matches.iter().any(|m| match m.status {
         MatchStatus::Live { .. } => true,
         MatchStatus::Upcoming => m.kickoff_utc <= now + SOON_S && m.kickoff_utc >= now - LATE_S,
-        MatchStatus::Finished => false,
+        MatchStatus::Finished { .. } => false,
     })
 }
 
@@ -78,6 +81,7 @@ impl SportsState {
             search: String::new(),
             day: 0,
             status: Status::All,
+            collapsed: BTreeSet::new(),
         }
     }
 
@@ -117,8 +121,29 @@ impl SportsState {
         self.search.clear();
     }
 
+    /// Visible matches; a folded section keeps only its first match, which carries the header.
     fn shown<Tz: TimeZone>(&self, now: i64, tz: &Tz) -> Vec<&Match> {
-        filter::visible(&self.matches, &self.query(), now, tz)
+        let q = self.query();
+        let mut headed = BTreeSet::new();
+        filter::visible(&self.matches, &q, now, tz)
+            .into_iter()
+            .filter(|m| {
+                !self.collapsed.contains(&m.competition)
+                    || headed.insert(filter::group(m, q.searching(), now, tz))
+            })
+            .collect()
+    }
+
+    /// Folds or unfolds the section of the `i`-th shown row.
+    pub fn toggle_section<Tz: TimeZone>(&mut self, i: i32, now: i64, tz: &Tz) {
+        let comp = usize::try_from(i)
+            .ok()
+            .and_then(|i| self.shown(now, tz).get(i).map(|m| m.competition.clone()));
+        if let Some(c) = comp
+            && !self.collapsed.remove(&c)
+        {
+            self.collapsed.insert(c);
+        }
     }
 
     pub fn wants_tick(&self, now: i64) -> bool {
@@ -206,14 +231,16 @@ impl SportsState {
             .selected
             .as_ref()
             .and_then(|k| shown.iter().position(|m| &m.key == k));
-        let (detail_title, detail_sub, channels) =
-            pos.map_or_else(Default::default, |i| rows::details(shown[i], langs, tz));
+        let folded = |i: &usize| self.collapsed.contains(&shown[*i].competition);
+        let (detail_title, detail_sub, channels) = pos
+            .filter(|i| !folded(i))
+            .map_or_else(Default::default, |i| rows::details(shown[i], langs, tz));
         let on = self.enabled();
         let cur = self.current();
         SportsView {
             sport_names: on.iter().map(|s| s.name.to_string()).collect(),
             sport_index: on.iter().position(|s| s.id == cur).map_or(0, |i| i as i32),
-            rows: rows::rows(&shown, langs, q.searching(), now, tz),
+            rows: rows::rows(&shown, langs, &self.collapsed, q.searching(), now, tz),
             cursor: pos.map_or(-1, |i| i as i32),
             detail_title,
             detail_sub,

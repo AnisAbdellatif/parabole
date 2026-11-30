@@ -47,7 +47,17 @@ fn tick_only_when_something_is_happening() {
     assert!(wants_tick(&[m("k", up.clone(), now + 30)], now));
     assert!(wants_tick(&[m("k", up.clone(), now - 3600)], now));
     assert!(!wants_tick(&[m("k", up, now - 4 * 3600)], now));
-    assert!(!wants_tick(&[m("k", MatchStatus::Finished, now - 60)], now));
+    assert!(!wants_tick(
+        &[m(
+            "k",
+            MatchStatus::Finished {
+                home: "1".into(),
+                away: "0".into()
+            },
+            now - 60
+        )],
+        now
+    ));
     assert!(wants_tick(&[m("k", live(), now - 9999)], now));
 }
 
@@ -165,7 +175,14 @@ fn empty_text_table() {
     s.loading = true;
     assert_eq!(s.empty_text(false), "Loading…");
     s.loading = false;
-    s.matches = vec![m("k", MatchStatus::Finished, 0)];
+    s.matches = vec![m(
+        "k",
+        MatchStatus::Finished {
+            home: "1".into(),
+            away: "0".into(),
+        },
+        0,
+    )];
     s.status = Status::Live;
     assert_eq!(s.empty_text(false), "No live events right now.");
     s.search = " zz ".into();
@@ -188,4 +205,29 @@ fn view_selection_and_flags() {
     assert_eq!(s.view(now, &Utc).cursor, -1);
     s.set_filter(1);
     assert!(!s.view(now, &Utc).day_enabled);
+}
+
+#[test]
+fn folded_section_keeps_only_its_header_row() {
+    let now = 100_000;
+    let mut s = SportsState::new(settings(&["football"]));
+    let mut b = m("b", MatchStatus::Upcoming, now + 120);
+    b.competition = "other".into();
+    s.matches = vec![
+        m("a1", MatchStatus::Upcoming, now + 60),
+        m("a2", MatchStatus::Upcoming, now + 90),
+        b,
+    ];
+    s.select_row(0, now, &Utc);
+    s.toggle_section(0, now, &Utc);
+    let v = s.view(now, &Utc);
+    let keys: Vec<_> = v
+        .rows
+        .iter()
+        .map(|r| (r.key.as_str(), r.collapsed))
+        .collect();
+    assert_eq!(keys, [("a1", true), ("b", false)]);
+    assert_eq!(v.detail_title, "", "a folded row shows no details");
+    s.toggle_section(0, now, &Utc);
+    assert_eq!(s.view(now, &Utc).rows.len(), 3);
 }

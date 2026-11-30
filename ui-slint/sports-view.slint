@@ -12,6 +12,7 @@ component MatchRow inherits Rectangle {
     in property <SportsRow> item;
     in property <bool> selected;
     callback clicked();
+    callback section-clicked();
     callback reveal(length, length);
     changed selected => { if (root.selected) { root.reveal(root.y, root.height); } }
     accessible-role: list-item;
@@ -27,10 +28,22 @@ component MatchRow inherits Rectangle {
                 height: parent.height - self.y - 2px;
                 border-radius: Theme.radius;
                 background: Theme.surface;
+                border-width: 1px;
+                border-color: root.selected && root.item.collapsed ? Theme.selected-border : transparent;
+                accessible-role: button;
+                accessible-label: (root.item.collapsed ? "Expand " : "Collapse ") + root.item.section;
                 HorizontalLayout {
                     padding-left: 12px;
                     padding-right: 12px;
+                    spacing: 8px;
                     Text {
+                        text: root.item.collapsed ? "▸" : "▾";
+                        font-size: Theme.fs-sm;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
                         text: root.item.section;
                         font-size: Theme.fs-sm;
                         font-weight: Theme.semibold;
@@ -40,8 +53,9 @@ component MatchRow inherits Rectangle {
                     }
                 }
             }
+            TouchArea { clicked => { root.section-clicked(); } }
         }
-        Rectangle {
+        if !root.item.collapsed: Rectangle {
             height: 48px * Theme.density;
             border-radius: Theme.radius;
             background: root.selected ? Theme.selected-bg : ta.has-hover ? Theme.row-hover : transparent;
@@ -68,12 +82,12 @@ component MatchRow inherits Rectangle {
                     Text { text: root.item.home; font-size: Theme.fs-md; color: Theme.text; overflow: elide; }
                     if root.item.away != "": Text { text: root.item.away; font-size: Theme.fs-md; color: Theme.text; overflow: elide; }
                 }
-                if root.item.live && root.item.away != "": VerticalLayout {
+                if root.item.home-score != "" && root.item.away != "": VerticalLayout {
                     width: 24px;
                     alignment: center;
                     spacing: 3px;
-                    Text { text: root.item.home-score; font-size: Theme.fs-md; font-weight: Theme.semibold; color: Theme.live-fg; horizontal-alignment: right; }
-                    Text { text: root.item.away-score; font-size: Theme.fs-md; font-weight: Theme.semibold; color: Theme.live-fg; horizontal-alignment: right; }
+                    Text { text: root.item.home-score; font-size: Theme.fs-md; font-weight: Theme.semibold; color: root.item.live ? Theme.live-fg : Theme.text; horizontal-alignment: right; }
+                    Text { text: root.item.away-score; font-size: Theme.fs-md; font-weight: Theme.semibold; color: root.item.live ? Theme.live-fg : Theme.text; horizontal-alignment: right; }
                 }
                 Text {
                     width: 130px;
@@ -244,6 +258,7 @@ export component SportsView inherits Rectangle {
                         item: row;
                         selected: i == SportsApi.cursor;
                         clicked => { SportsApi.row-selected(i); root.interacted(); }
+                        section-clicked => { SportsApi.section-toggled(i); root.interacted(); }
                         reveal(y, h) => {
                             if (-sv.content-y > y) { sv.content-y = -y; }
                             else if (-sv.content-y + sv.visible-height < y + h) { sv.content-y = -(y + h - sv.visible-height); }
@@ -259,32 +274,32 @@ export component SportsView inherits Rectangle {
             VerticalLayout {
                 padding: 16px;
                 spacing: 8px;
-                if SportsApi.cursor < 0: Text {
+                if SportsApi.detail-title == "": Text {
                     text: "Select an event to see where it's on TV.";
                     color: Theme.text-muted;
                     font-size: Theme.fs-md;
                     wrap: word-wrap;
                 }
-                if SportsApi.cursor >= 0: Text {
+                if SportsApi.detail-title != "": Text {
                     text: SportsApi.detail-title;
                     font-size: Theme.fs-lg;
                     font-weight: Theme.semibold;
                     color: Theme.text;
                     wrap: word-wrap;
                 }
-                if SportsApi.cursor >= 0: Text {
+                if SportsApi.detail-title != "": Text {
                     text: SportsApi.detail-sub;
                     font-size: Theme.fs-sm;
                     color: Theme.text-muted;
                     wrap: word-wrap;
                 }
-                if SportsApi.cursor >= 0 && SportsApi.channels.length == 0: Text {
+                if SportsApi.detail-title != "" && SportsApi.channels.length == 0: Text {
                     text: "No channel listings found yet.";
                     font-size: Theme.fs-md;
                     color: Theme.text-muted;
                     wrap: word-wrap;
                 }
-                if SportsApi.cursor >= 0 && SportsApi.channels.length > 0: ScrollView {
+                if SportsApi.detail-title != "" && SportsApi.channels.length > 0: ScrollView {
                     vertical-stretch: 1;
                     content-width: self.visible-width;
                     content-height: lines.preferred-height;

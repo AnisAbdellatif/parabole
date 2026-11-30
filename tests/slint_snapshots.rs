@@ -240,6 +240,7 @@ impl Shots {
             SportsRow {
                 key: home.into(),
                 section: section.into(),
+                collapsed: false,
                 time: time.into(),
                 live: !score.0.is_empty(),
                 home: home.into(),

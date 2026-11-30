@@ -83,6 +83,8 @@ pub fn connect(win: &AppWindow) {
     let mpv: *const libmpv2::Mpv = core.mpv();
     with_app(|a| a.player.core = Some(core));
     if let Err(e) = video::install(win, mpv, ready_later, fail_later) {
+        // software renderer (no GL driver): mpv draws in its own window instead
+        with_app(|a| a.player.core.as_ref().map(|c| c.mpv().set_property("vo", "gpu")));
         fail(format!("{e}"));
     }
 }

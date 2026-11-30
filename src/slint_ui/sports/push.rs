@@ -13,6 +13,7 @@ pub(super) fn push(a: &SlintApp) {
         .map(|r| SportsRow {
             key: r.key.into(),
             section: r.section.into(),
+            collapsed: r.collapsed,
             time: r.time.into(),
             live: r.live,
             home: r.home.into(),

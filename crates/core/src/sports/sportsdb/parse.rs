@@ -31,6 +31,19 @@ struct Event {
     time: Option<String>,
     #[serde(rename = "strStatus")]
     status: Option<String>,
+    // a string in practice; Value so a number or null doesn't drop the event
+    #[serde(rename = "intHomeScore")]
+    home_score: Option<serde_json::Value>,
+    #[serde(rename = "intAwayScore")]
+    away_score: Option<serde_json::Value>,
+}
+
+fn score(v: &Option<serde_json::Value>) -> String {
+    match v {
+        Some(serde_json::Value::String(s)) => s.trim().to_string(),
+        Some(serde_json::Value::Number(n)) => n.to_string(),
+        _ => String::new(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -74,9 +87,12 @@ fn to_match(e: Event, leagues: &[(i64, &str)]) -> Option<Match> {
     if home.is_empty() {
         return None;
     }
-    // shortcut: the free tier has no live state, so events show as upcoming until they drop off 3 h after start; use strStatus/livescore endpoints if a paid key is ever added
+    // shortcut: the free tier has no live state, so events show as upcoming until marked finished; use strStatus/livescore endpoints if a paid key is ever added
     let status = match clean(&e.status) {
-        "Match Finished" | "FT" | "Finished" | "AET" | "AP" => MatchStatus::Finished,
+        "Match Finished" | "FT" | "Finished" | "AET" | "AP" => MatchStatus::Finished {
+            home: score(&e.home_score),
+            away: score(&e.away_score),
+        },
         _ => MatchStatus::Upcoming,
     };
     Some(Match {
@@ -162,13 +178,19 @@ mod tests {
     fn two_sided_and_fallback_time() {
         let body = r#"{"events":[{"idEvent":"7","idLeague":"4443","strEvent":"UFC 1: A vs B",
             "strHomeTeam":"A","strAwayTeam":"B","dateEvent":"2026-11-22","strTime":"04:00:00",
-            "strTimestamp":null,"strStatus":"FT"},
+            "strTimestamp":null,"strStatus":"FT","intHomeScore":"2","intAwayScore":null},
             {"idEvent":"8","idLeague":"4443","strEvent":"x","strTimestamp":"nope"}]}"#;
         let ms = parse_day(body, &[(4443, "UFC")]).unwrap();
         assert_eq!(ms.len(), 1);
         assert_eq!((ms[0].home.as_str(), ms[0].away.as_str()), ("A", "B"));
         assert_eq!(ms[0].kickoff_utc, 1_795_320_000);
-        assert_eq!(ms[0].status, MatchStatus::Finished);
+        assert_eq!(
+            ms[0].status,
+            MatchStatus::Finished {
+                home: "2".into(),
+                away: String::new()
+            }
+        );
     }
 
     #[test]

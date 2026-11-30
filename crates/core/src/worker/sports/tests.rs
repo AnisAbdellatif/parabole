@@ -63,8 +63,26 @@ fn keeps_the_days_finished_drops_older_keeps_live() {
     put_s365(
         &db,
         &[
-            m("s365:1", "A", "B", NOW + H, MatchStatus::Finished),
-            m("s365:2", "C", "D", NOW - 50 * H, MatchStatus::Finished),
+            m(
+                "s365:1",
+                "A",
+                "B",
+                NOW + H,
+                MatchStatus::Finished {
+                    home: "1".into(),
+                    away: "0".into(),
+                },
+            ),
+            m(
+                "s365:2",
+                "C",
+                "D",
+                NOW - 50 * H,
+                MatchStatus::Finished {
+                    home: "1".into(),
+                    away: "0".into(),
+                },
+            ),
             m("s365:3", "E", "F", NOW - 2 * H, MatchStatus::Upcoming),
             m("s365:4", "G", "H", NOW - 10 * H, live()),
         ],

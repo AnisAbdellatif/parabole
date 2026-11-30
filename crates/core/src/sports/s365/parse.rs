@@ -109,7 +109,10 @@ fn to_match(g: Game, competition: String) -> Option<Match> {
                 away: score(&g.away_competitor),
             }
         }
-        4 => MatchStatus::Finished,
+        4 => MatchStatus::Finished {
+            home: score(&g.home_competitor),
+            away: score(&g.away_competitor),
+        },
         _ => return None,
     };
     Some(Match {
@@ -212,7 +215,13 @@ mod tests {
                 away: "2".into()
             }
         );
-        assert_eq!(ms[2].status, MatchStatus::Finished);
+        assert_eq!(
+            ms[2].status,
+            MatchStatus::Finished {
+                home: "1".into(),
+                away: "1".into()
+            }
+        );
         assert_eq!(ms[0].key, "s365:1");
         assert_eq!(ms[0].competition, "Premier League");
     }

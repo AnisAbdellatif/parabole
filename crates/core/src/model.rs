@@ -333,7 +333,11 @@ pub enum MatchStatus {
         home: String,
         away: String,
     },
-    Finished,
+    /// Final scores as display text; empty when the provider has none (races, shows).
+    Finished {
+        home: String,
+        away: String,
+    },
 }
 
 /// One channel showing a match in one country.

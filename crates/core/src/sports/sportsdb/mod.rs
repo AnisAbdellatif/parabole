@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 pub const NAME: &str = "TheSportsDB";
 /// Bump when parsing changes so cached results from older code are ignored.
-pub const SCHEMA: i64 = 2;
+pub const SCHEMA: i64 = 3;
 const BASE: &str = "https://www.thesportsdb.com/api/v1/json/123/";
 
 // The free key allows a burst of ~10 requests, then blocks for 2 minutes; ~9/min sustained is safe.
