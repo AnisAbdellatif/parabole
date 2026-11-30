@@ -26,7 +26,8 @@ export { KeyHint } from "player-api.slint";
 export { StreamItem, SidebarItem, ToastItem, SourceRow, ProfileRow, TrackItem, SportsRow, SportsChannel, CheckItem, GuideRowItem } from "types.slint";
 
 export component AppWindow inherits Window {
-    title: "Parabole";
+    in property <string> window-title: "Parabole";
+    title: root.window-title;
     icon: @image-url("../assets/icon.png");
     preferred-width: 1280px;
     preferred-height: 800px;

@@ -58,6 +58,9 @@ pub fn build(path: &std::path::Path) -> Result<AppWindow> {
         }),
     )?;
     let win = AppWindow::new().context("create window")?;
+    if VERSION.contains('-') {
+        win.set_window_title("Parabole (Beta)".into());
+    }
     let images = Images::new(|url, size, dec| {
         let _ = slint::invoke_from_event_loop(move || {
             with_app(|a| {

@@ -7,6 +7,8 @@ cd "$(dirname "$0")/.."
 NAME="Parabole"
 BIN=parabole
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+# the bundle file stays Parabole.app (the updater and cask look for it); only the shown name says Beta
+DISPLAY="$NAME"; case $VERSION in *-*) DISPLAY="$NAME (Beta)" ;; esac
 APP="dist/$NAME.app"
 DMG="dist/Parabole-$VERSION-macos-$(uname -m).dmg"
 
@@ -20,8 +22,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>$NAME</string>
-<key>CFBundleDisplayName</key><string>$NAME</string>
+<key>CFBundleName</key><string>$DISPLAY</string>
+<key>CFBundleDisplayName</key><string>$DISPLAY</string>
 <key>CFBundleIdentifier</key><string>dev.parabole.app</string>
 <key>CFBundleExecutable</key><string>$BIN</string>
 <key>CFBundleIconFile</key><string>icon</string>
