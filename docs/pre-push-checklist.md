@@ -34,6 +34,8 @@ Windows and Linux can't be built from the dev Mac (C dependencies such as aws-lc
 ## 5. Release path
 Betas are cut from `dev`, stables from `main`; steps in `docs/releasing.md`. Before tagging, dry-run the release (`gh workflow run release.yml --ref dev`) so build, signing and feed generation have run on that commit.
 
+New or changed Linux packaging: install the built `.deb` in a clean `docker run --platform linux/amd64 ubuntu:22.04` and run `ldd /opt/parabole/usr/bin/parabole | grep "not found"`; it must print nothing (a missing `Depends:` shows up only there, the dry run cannot see it).
+
 ## Failure log
 Add a row for every red CI or release run (and a checklist item if none would have caught it).
 
@@ -43,3 +45,4 @@ Add a row for every red CI or release run (and a checklist item if none would ha
 | 2026-11-30 | ci (fix commit) | windows clippy: `save_download` dead code (only non-Windows installers use it) | none: after writing per-OS modules, check each shared helper is used on every OS or `cfg`-gated |
 | 2026-11-30 | ci 46338921671 | windows test: signed fixture got CRLF line endings on checkout, signature mismatch | none: byte-exact fixtures need `-text` in `.gitattributes`; add a checklist line for new fixtures that are hashed or signed |
 | 2026-11-30 | (no run) | push touching only `.gitattributes`/docs skipped CI via paths-ignore | none: `ci.yml` now has `workflow_dispatch`; run `gh workflow run ci.yml --ref <branch>` to test such a change |
+| 2026-11-30 | release dry run 46372894081 (found by hand) | the new `.deb` lacked `Depends:` for libs linuxdeploy leaves out (libasound2, libharfbuzz0b, ...): installed but would not start on a clean system | the ldd-in-clean-container check, now in the checklist |

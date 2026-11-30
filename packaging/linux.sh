@@ -45,6 +45,7 @@ Version: $DEBVER
 Architecture: $DEBARCH
 Maintainer: Anis Abdellatif <noreply@users.noreply.github.com>
 Section: video
+Depends: libfontconfig1, libgl1, libegl1, libxkbcommon0, libx11-6, libharfbuzz0b, libasound2 | libasound2t64, libjack-jackd2-0, libusb-1.0-0, libfribidi0
 Priority: optional
 Homepage: https://github.com/AnisAbdellatif/parabole
 Description: IPTV player
