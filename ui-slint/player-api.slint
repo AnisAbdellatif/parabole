@@ -26,7 +26,12 @@ export global PlayerApi {
     in property <string> title;
     in property <string> meta;
     in property <string> error;
+    // "Reconnecting…" / "Trying another source…" while a live stream is being brought back.
     in property <string> retry-hint;
+    // A live stream gave up with nothing pending: show the recovery buttons.
+    in property <bool> recovery: false;
+    // Label of the external-player button; empty = none installed.
+    in property <string> recovery-external;
     in property <[TrackItem]> audio-tracks;
     in property <[TrackItem]> sub-tracks;
 
@@ -82,6 +87,8 @@ export global PlayerApi {
     callback toggle-stats();
     callback toggle-dock();
     callback go-live();
+    callback retry();
+    callback play-external();
     // Pointer pressed on the PiP window: Rust starts a native window drag.
     callback pip-drag();
     callback next-cancel();

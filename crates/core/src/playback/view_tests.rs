@@ -116,3 +116,51 @@ fn track_rows_add_off_only_when_asked_and_tracks_exist() {
     let picked = [track(2, TrackKind::Sub, true)];
     assert!(!track_rows(&picked, TrackKind::Sub, true)[0].selected);
 }
+
+fn live_terminal() -> Session {
+    let mut s = session(MediaKind::Live);
+    s.error = Some("The stream stopped and could not be reopened".into());
+    s
+}
+
+#[test]
+fn retry_pending_or_in_flight_shows_reconnecting_not_the_error() {
+    let now = Instant::now();
+    let mut s = session(MediaKind::Live);
+    s.retry_at = Some(now + Duration::from_secs(1));
+    let v = view(&s, &playing(), None, now);
+    assert_eq!(v.retry_hint, "Reconnecting…");
+    assert!(v.error.is_empty() && !v.recovery);
+    s.retry_at = None;
+    s.reopening = true;
+    let v = view(&s, &playing(), None, now);
+    assert_eq!(v.retry_hint, "Reconnecting…");
+    assert!(v.buffering && !v.recovery);
+    s.reopening = false;
+    let v = view(&s, &playing(), None, now);
+    assert!(v.retry_hint.is_empty() && !v.recovery);
+}
+
+#[test]
+fn terminal_live_error_offers_recovery_only_without_a_pending_alternate() {
+    let now = Instant::now();
+    let mut s = live_terminal();
+    let v = view(&s, &playing(), None, now);
+    assert!(v.recovery && v.retry_hint.is_empty());
+    assert_eq!(v.error, "The stream stopped and could not be reopened");
+    s.alt_until = Some(now + Duration::from_secs(5));
+    let v = view(&s, &playing(), None, now);
+    assert!(!v.recovery && v.error.is_empty());
+    assert_eq!(v.retry_hint, "Trying another source…");
+    let later = now + Duration::from_secs(6);
+    assert!(view(&s, &playing(), None, later).recovery);
+}
+
+#[test]
+fn vod_errors_never_offer_the_live_recovery_actions() {
+    let now = Instant::now();
+    let mut s = session(MediaKind::Movie);
+    s.error = Some("x".into());
+    let v = view(&s, &playing(), None, now);
+    assert!(!v.recovery && v.error == "x" && v.retry_hint.is_empty());
+}

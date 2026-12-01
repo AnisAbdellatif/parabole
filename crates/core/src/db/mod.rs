@@ -11,6 +11,7 @@ mod copy_favorites;
 mod epg;
 mod epg_links;
 mod epg_query;
+pub mod epg_status;
 mod groups;
 mod import;
 mod media_meta;

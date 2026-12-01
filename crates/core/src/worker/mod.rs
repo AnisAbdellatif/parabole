@@ -8,6 +8,8 @@ mod jobs;
 pub mod meta;
 mod play;
 pub mod player_settings;
+#[cfg(test)]
+mod retention_tests;
 pub mod scan;
 mod sports;
 pub mod sports_settings;

@@ -1,7 +1,7 @@
 //! Palette state: query protocol and the ranked entry list.
 use super::entries::{Entry, actions, media_label};
 use super::fuzzy;
-use crate::model::{CategoryRow, MediaKind, Profile, ProfileId, Source, StreamRow};
+use crate::model::{CategoryRow, MediaKind, Profile, ProfileId, Source, SourceId, StreamRow};
 use crate::worker::Command;
 use std::collections::HashMap;
 
@@ -62,6 +62,19 @@ impl PaletteState {
         self.seq += 1;
         self.streams.clear();
         !self.query.is_empty()
+    }
+
+    /// Entry index of the visible stream with this stable identity (names may repeat).
+    pub fn cursor_for_stream(
+        &self,
+        source: SourceId,
+        media: MediaKind,
+        key: &str,
+    ) -> Option<usize> {
+        self.entries.iter().position(|e| {
+            matches!(e, Entry::Stream(r)
+                if r.source_id == source && r.media == media && r.key == key && !r.hidden)
+        })
     }
 
     /// The search command for the current query, built when the debounce fires.
@@ -256,6 +269,68 @@ mod tests {
         assert_eq!(rows[2].subtitle, "Live category");
         assert!(rows[3..].iter().all(|r| r.kind == RowKind::Action));
         assert_eq!(rows.len(), st.entries.len());
+    }
+
+    fn sized(source_id: i64, key: &str, name: &str, media: MediaKind) -> StreamRow {
+        StreamRow {
+            source_id,
+            key: key.into(),
+            ..stream(0, name, media)
+        }
+    }
+
+    fn rebuilt(st: &mut PaletteState) {
+        let names = HashMap::new();
+        let ctx = PaletteCtx {
+            tab: MediaKind::Live,
+            profiles: &[],
+            sources: &[],
+            categories: &[],
+            names: &names,
+        };
+        st.rebuild(&ctx);
+    }
+
+    #[test]
+    fn cursor_follows_identity_across_sources_and_reorder() {
+        let mut st = PaletteState::default();
+        st.on_edit("news");
+        let a = sized(1, "7", "News", MediaKind::Live);
+        let b = sized(2, "7", "News", MediaKind::Live);
+        st.accept(st.seq, vec![a.clone(), b.clone()]);
+        rebuilt(&mut st);
+        assert_eq!(st.cursor_for_stream(2, MediaKind::Live, "7"), Some(1));
+        assert_eq!(st.cursor_for_stream(1, MediaKind::Movie, "7"), None);
+        st.on_edit("news");
+        st.accept(st.seq, vec![b, a]);
+        rebuilt(&mut st);
+        assert_eq!(st.cursor_for_stream(2, MediaKind::Live, "7"), Some(0));
+        st.on_edit("news");
+        st.accept(st.seq, vec![sized(1, "7", "News", MediaKind::Live)]);
+        rebuilt(&mut st);
+        assert_eq!(st.cursor_for_stream(2, MediaKind::Live, "7"), None);
+    }
+
+    #[test]
+    fn hidden_stream_is_not_resolved() {
+        let mut st = PaletteState::default();
+        st.on_edit("x");
+        let mut r = sized(1, "7", "X", MediaKind::Movie);
+        r.hidden = true;
+        st.accept(st.seq, vec![r]);
+        rebuilt(&mut st);
+        assert_eq!(st.cursor_for_stream(1, MediaKind::Movie, "7"), None);
+    }
+
+    #[test]
+    fn stale_results_after_reedit_are_rejected() {
+        let mut st = PaletteState::default();
+        st.on_edit("ab");
+        let old = st.seq;
+        st.on_edit("ab");
+        assert!(!st.accept(old, vec![sized(1, "7", "AB", MediaKind::Live)]));
+        rebuilt(&mut st);
+        assert_eq!(st.cursor_for_stream(1, MediaKind::Live, "7"), None);
     }
 
     #[test]

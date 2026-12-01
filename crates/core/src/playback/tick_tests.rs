@@ -78,14 +78,110 @@ fn vod_give_up_only_sets_the_error() {
 fn stable_playback_resets_the_budget_and_records_position() {
     let mut s = session(MediaKind::Live);
     s.attempt = 2;
-    s.error = Some("x".into());
     step(&mut s, &input(&[], Some(STABLE_AFTER_S + 1.0), Some(100.0)));
-    assert_eq!((s.attempt, s.error.is_none()), (0, true));
+    assert_eq!(s.attempt, 0);
     assert_eq!(s.known, Some((STABLE_AFTER_S + 1.0, 100.0)));
     let mut s = session(MediaKind::Live);
     s.attempt = 2;
     step(&mut s, &input(&[], Some(STABLE_AFTER_S), None));
     assert_eq!(s.attempt, 2);
+}
+
+#[test]
+fn stale_position_in_the_ended_poll_keeps_the_budget_and_the_terminal_error() {
+    // the end is reported while time-pos still holds the last played value
+    let mut s = session(MediaKind::Live);
+    s.attempt = 3;
+    step(&mut s, &input(&[ENDED], Some(120.0), None));
+    assert_eq!(s.attempt, 3);
+    assert!(s.error.is_some());
+    step(&mut s, &input(&[], Some(120.0), None));
+    assert!(s.error.is_some(), "stale samples must not clear it");
+    // a retry is not refilled by the same stale sample either
+    let mut s = session(MediaKind::Live);
+    step(&mut s, &input(&[ENDED], Some(120.0), None));
+    assert_eq!((s.attempt, s.retry_at.is_some()), (1, true));
+    step(&mut s, &input(&[], Some(120.0), None));
+    assert_eq!(s.attempt, 1);
+    s.retry_at = Some(Instant::now() - Duration::from_millis(1));
+    step(&mut s, &input(&[], Some(120.0), None));
+    assert!(
+        s.reopening && s.attempt == 1,
+        "in flight: still not playing"
+    );
+    step(&mut s, &input(&[Notice::Loaded], Some(11.0), None));
+    assert_eq!(s.attempt, 0, "loaded and playing for real");
+}
+
+#[test]
+fn reopen_in_flight_is_reconnecting_until_loaded_or_failed() {
+    let mut s = session(MediaKind::Live);
+    step(&mut s, &input(&[ENDED], None, None));
+    assert!(s.reconnecting());
+    s.retry_at = Some(Instant::now() - Duration::from_millis(1));
+    step(&mut s, &input(&[], None, None));
+    assert!(s.reopening && s.reconnecting());
+    step(&mut s, &input(&[Notice::Loaded], None, None));
+    assert!(!s.reconnecting());
+    s.reopening = true;
+    step(&mut s, &input(&[ENDED], None, None));
+    assert!(!s.reopening && s.reconnecting(), "next retry queued");
+    s.attempt = 3;
+    s.reopening = true;
+    step(&mut s, &input(&[ENDED], None, None));
+    assert!(
+        !s.reconnecting() && s.error.is_some(),
+        "budget spent: terminal"
+    );
+}
+
+#[test]
+fn failed_reopen_post_spends_the_bounded_budget_then_gives_up() {
+    let mut s = session(MediaKind::Live);
+    let now = Instant::now();
+    for attempt in 1..=3 {
+        s.reopening = true;
+        let acts = reopen_failed(&mut s, now);
+        assert!(acts.is_empty());
+        assert_eq!(
+            (s.attempt, s.error.is_none(), s.reconnecting()),
+            (attempt, true, true)
+        );
+        s.retry_at = None;
+    }
+    s.reopening = true;
+    let acts = reopen_failed(&mut s, now);
+    assert!(s.error.is_some() && !s.reconnecting() && !s.reopening);
+    assert!(matches!(
+        &acts[..],
+        [TickAction::RecordFailure, TickAction::SwitchAlternate(9)]
+    ));
+}
+
+#[test]
+fn loaded_announces_a_source_switch_once() {
+    let mut s = session(MediaKind::Live);
+    s.announce = Some("Switched to B".into());
+    let acts = step(&mut s, &input(&[], None, None));
+    assert!(!acts.iter().any(|a| matches!(a, TickAction::Announce(_))));
+    // an immediate error never claims success
+    step(&mut s, &input(&[ENDED], None, None));
+    assert!(s.announce.is_some());
+    let acts = step(&mut s, &input(&[Notice::Loaded], None, None));
+    assert!(matches!(&acts[..], [TickAction::Announce(t), ..] if t == "Switched to B"));
+    let acts = step(&mut s, &input(&[Notice::Loaded], None, None));
+    assert!(!acts.iter().any(|a| matches!(a, TickAction::Announce(_))));
+}
+
+#[test]
+fn explicit_retry_resets_the_state() {
+    let mut s = session(MediaKind::Live);
+    s.attempt = 3;
+    s.error = Some("x".into());
+    s.alt_until = Some(Instant::now());
+    s.restart();
+    assert_eq!((s.attempt, s.error.is_none(), s.alt_until), (0, true, None));
+    assert!(s.reconnecting());
 }
 
 #[test]

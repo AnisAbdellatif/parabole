@@ -1,5 +1,6 @@
 use super::*;
 use rusqlite::Connection;
+use std::collections::HashMap;
 
 fn prog(ch: &str, start: i64, stop: i64, title: &str) -> Programme {
     Programme {
@@ -345,4 +346,90 @@ fn duplicate_add_returns_same_id_and_delete_added_keeps_provider() {
     let left = db.epg_guides().unwrap();
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].source_id, Some(sid));
+}
+
+#[test]
+fn schedules_across_channels_with_exclusions_and_boundaries() {
+    let (mut db, _, s) = setup();
+    let g1 = db.provider_guide(s).unwrap().unwrap();
+    let g2 = db.add_epg_guide("http://x/b.xml", "b").unwrap();
+    let ids = load(
+        &mut db,
+        s,
+        &[
+            ("k1", "One", None, L),
+            ("k2", "Two", None, L),
+            ("k3", "Off", None, L),
+            ("k4", "Unlinked", None, L),
+        ],
+    );
+    db.replace_guide(
+        g1,
+        &[gch("a", &["A"]), gch("b", &["B"])],
+        &[
+            prog("a", 200, 300, "a3"),
+            prog("a", 0, 100, "a1"),
+            prog("a", 100, 200, "a2"),
+            prog("b", 150, 400, "b1"),
+        ],
+        1,
+    )
+    .unwrap();
+    db.replace_guide(g2, &[gch("c", &["C"])], &[prog("c", 0, 500, "c1")], 1)
+        .unwrap();
+    db.replace_auto_links(&[
+        link(s, "k1", g1, "a"),
+        link(s, "k2", g1, "b"),
+        link(s, "k3", g2, "c"),
+    ])
+    .unwrap();
+    let titles = |m: &HashMap<i64, Vec<Programme>>, id: i64| -> Vec<String> {
+        m.get(&id)
+            .map(|v| v.iter().map(|p| p.title.clone()).collect())
+            .unwrap_or_default()
+    };
+
+    let all = db.epg_schedules(&ids, 0, 1000).unwrap();
+    assert_eq!(titles(&all, ids[0]), ["a1", "a2", "a3"]);
+    assert_eq!(titles(&all, ids[1]), ["b1"]);
+    assert_eq!(titles(&all, ids[2]), ["c1"]);
+    assert!(!all.contains_key(&ids[3]));
+
+    // stop == from and start == to are outside the window
+    let w = db.epg_schedules(&ids, 100, 200).unwrap();
+    assert_eq!(titles(&w, ids[0]), ["a2"]);
+    assert_eq!(titles(&w, ids[1]), ["b1"]);
+
+    db.set_epg_guide_enabled(g2, false).unwrap();
+    assert!(
+        !db.epg_schedules(&ids, 0, 1000)
+            .unwrap()
+            .contains_key(&ids[2])
+    );
+
+    // duplicate ids give one list; empty ids and an empty window run no query
+    let dup = db.epg_schedules(&[ids[0], ids[0]], 0, 1000).unwrap();
+    assert_eq!(dup[&ids[0]].len(), 3);
+    assert!(db.epg_schedules(&[], 0, 1000).unwrap().is_empty());
+    assert!(db.epg_schedules(&ids, 100, 100).unwrap().is_empty());
+    assert!(db.epg_schedules(&ids, 200, 100).unwrap().is_empty());
+}
+
+#[test]
+fn schedules_chunk_over_500_ids() {
+    let (mut db, _, s) = setup();
+    let g = db.provider_guide(s).unwrap().unwrap();
+    let keys: Vec<String> = (0..620).map(|i| format!("k{i}")).collect();
+    let spec: Vec<(&str, &str, Option<&str>, MediaKind)> = keys
+        .iter()
+        .map(|k| (k.as_str(), k.as_str(), None, L))
+        .collect();
+    let ids = load(&mut db, s, &spec);
+    db.replace_guide(g, &[gch("a", &["A"])], &[prog("a", 0, 100, "x")], 1)
+        .unwrap();
+    let links: Vec<EpgLink> = keys.iter().map(|k| link(s, k, g, "a")).collect();
+    db.replace_auto_links(&links).unwrap();
+    let m = db.epg_schedules(&ids, 0, 100).unwrap();
+    assert_eq!(m.len(), 620);
+    assert!(m.values().all(|v| v.len() == 1));
 }

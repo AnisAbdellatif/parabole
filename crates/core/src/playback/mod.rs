@@ -9,6 +9,7 @@ pub mod keys;
 pub mod lifecycle;
 #[cfg(feature = "embedded-mpv")]
 pub mod quality;
+pub mod recovery;
 pub mod scrobble;
 pub mod session;
 pub mod tick;

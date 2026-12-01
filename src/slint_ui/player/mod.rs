@@ -5,6 +5,7 @@ mod gl;
 mod keys;
 mod pip;
 mod playback;
+mod recovery;
 mod sync;
 mod video;
 
@@ -14,7 +15,7 @@ use parabole_core::playback::lifecycle::{Route, route};
 use parabole_core::playback::session::Session;
 use parabole_core::playback::zap::ZapBuffer;
 use parabole_core::player::embed::MpvCore;
-use parabole_core::player::{PlayerSettings, TrackInfo};
+use parabole_core::player::{PlayerKind, PlayerSettings, TrackInfo};
 use parabole_core::worker::{Command, Event, player_settings};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -34,6 +35,11 @@ pub struct PlayerArea {
     prev_stream: Option<i64>,
     /// Stream picked by the automatic source switch; it never switches again.
     switched_to: Option<i64>,
+    /// (stream, source name) of an automatic switch waiting for mpv to load it.
+    pending_switch: Option<(i64, String)>,
+    /// External player offered once the stream gave up; probed on that transition only.
+    recovery_ext: Option<PlayerKind>,
+    recovery_probed: bool,
     fullscreen: bool,
     mini: bool,
     /// Window geometry to restore when leaving picture-in-picture.
@@ -62,6 +68,7 @@ pub fn connect(win: &AppWindow) {
     controls::connect(win);
     keys::connect(win);
     pip::connect(win);
+    recovery::connect(win);
     let pending = Arc::new(AtomicBool::new(false));
     let wake = Arc::clone(&pending);
     // Coalesces mpv wakeups: at most one poll is queued on the UI thread.

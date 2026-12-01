@@ -3,13 +3,14 @@ use super::super::Core;
 use super::super::state::{SlintApp, with_app};
 use super::{carousel, sync};
 use parabole_core::app::AppCore;
-use parabole_core::playback::alternate::{Switch, pick_alternate};
+use parabole_core::playback::alternate::{Switch, pick_alternate, switched_text, trying_text};
 use parabole_core::playback::lifecycle::{self, Opened};
-use parabole_core::playback::session::NextChoice;
+use parabole_core::playback::session::{ALTERNATE_GRACE, NextChoice};
 use parabole_core::playback::tick::{self, TickAction, TickInput};
 use parabole_core::playback::{quality, scrobble, track_memory};
 use parabole_core::worker::{EmbedPlay, player_settings};
 use slint::ComponentHandle;
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 const TICK: Duration = Duration::from_millis(250);
@@ -32,12 +33,24 @@ pub fn on_embed_play(a: &mut SlintApp, play: EmbedPlay) {
                 a.player.prev_stream = p.prev_stream;
             }
             set_playing(a, &p.title, "the built-in player");
+            let mut session = p.session;
+            // an automatic switch announces itself once mpv has really loaded it
+            if let Some((id, source)) = a.player.pending_switch.take()
+                && p.stream_id == Some(id)
+            {
+                session.announce = Some(switched_text(&source));
+            }
+            // the guard only protects the stream the switch picked
+            if a.player.switched_to != p.stream_id {
+                a.player.switched_to = None;
+            }
+            a.player.recovery_probed = false;
             // zaps land here too, so the living row (equalizer) follows the channel
             a.core.play_req = p.stream_id;
             a.core.playing_id = p.stream_id;
             a.streams.set_playing(a.core.playing_id);
             crate::slint_ui::epg::push_player(a);
-            a.player.session = Some(p.session);
+            a.player.session = Some(session);
             a.core.worker.set_embedded_playing(true);
             carousel::fill_pane(a);
             super::keys::push_help(a);
@@ -59,6 +72,8 @@ pub fn stop_embedded(a: &mut SlintApp) {
         core.stop();
     }
     a.player.session = None;
+    a.player.pending_switch = None;
+    a.player.recovery_probed = false;
     a.core.worker.set_embedded_playing(false);
     carousel::fill_pane(a);
     a.player.timer.stop();
@@ -118,15 +133,18 @@ pub fn tick(a: &mut SlintApp) {
         now: Instant::now(),
     };
     let mut tail = None;
-    for action in tick::step(s, &input) {
+    let mut announce = None;
+    let mut queue: VecDeque<TickAction> = tick::step(s, &input).into();
+    while let Some(action) = queue.pop_front() {
         match action {
             TickAction::RecordFailure => quality::on_give_up(writer, s),
             TickAction::Quality => quality::on_tick(writer, core, s),
             TickAction::Reopen => {
-                if let Err(e) = core.play(&player.settings, &s.req) {
-                    s.error = Some(format!("{e:#}"));
+                if core.play(&player.settings, &s.req).is_err() {
+                    queue.extend(tick::reopen_failed(s, Instant::now()));
                 }
             }
+            TickAction::Announce(text) => announce = Some(text),
             TickAction::Send(cmd) => worker.send(*cmd),
             TickAction::ScrobbleStop => scrobble::stop(worker, s, true),
             TickAction::KeepAwake => s.keep_awake(core.state().paused),
@@ -137,6 +155,9 @@ pub fn tick(a: &mut SlintApp) {
             TickAction::SwitchAlternate(id) => tail = Some(Tail::Switch(id)),
             TickAction::StopEmbedded => tail = Some(Tail::Stop),
         }
+    }
+    if let Some(text) = announce {
+        a.toast(text);
     }
     match tail {
         Some(Tail::Stop) => return stop_embedded(a),
@@ -162,7 +183,7 @@ pub fn autonext_choice(a: &mut SlintApp, play_now: bool) {
 
 /// When a live stream gives up for good, try the same channel from another source once
 /// (see `ui/player/alternate.rs`).
-fn switch_to_alternate(a: &mut SlintApp, failed: i64) {
+pub(super) fn switch_to_alternate(a: &mut SlintApp, failed: i64) {
     let profile = a.profile();
     let smart = a
         .core
@@ -176,9 +197,17 @@ fn switch_to_alternate(a: &mut SlintApp, failed: i64) {
         db.alternates(profile, failed)
     });
     match switch {
-        Some(Switch::Play(cmd, toast)) => {
-            a.toast(toast);
-            a.core.worker.send(*cmd);
+        Some(Switch::Play {
+            command,
+            stream_id,
+            source,
+        }) => {
+            a.toast(trying_text(&source));
+            if let Some(s) = a.player.session.as_mut() {
+                s.alt_until = Some(Instant::now() + ALTERNATE_GRACE);
+            }
+            a.player.pending_switch = Some((stream_id, source));
+            a.core.worker.send(*command);
         }
         Some(Switch::Failed(msg)) => a.toast(msg),
         None => {}

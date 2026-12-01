@@ -1,6 +1,7 @@
 //! Guide display data for the UI: row now/next, the player now-line, the per-channel schedule.
 use super::format::{fraction, hm, remaining};
 use crate::db::Db;
+use crate::db::epg_status::GuideChannelStatus;
 use crate::model::{GuideId, MediaKind, NowNext, Programme, SourceId, StreamRow};
 use std::collections::HashMap;
 
@@ -64,6 +65,8 @@ pub struct GuideView {
     pub scroll_to: usize,
     pub picking: bool,
     pub has_link: bool,
+    /// What is wrong or missing, empty when the schedule speaks for itself.
+    pub notice: String,
 }
 
 pub fn guide_entries(programmes: Vec<Programme>, now: i64) -> Vec<GuideEntry> {
@@ -82,15 +85,42 @@ pub fn guide_entries(programmes: Vec<Programme>, now: i64) -> Vec<GuideEntry> {
         .collect()
 }
 
+/// Status line for the guide panel. Priority: load error, failed refresh, unlinked, nothing airing.
+pub fn guide_notice(
+    status: Option<&GuideChannelStatus>,
+    items: &[GuideEntry],
+    load_failed: bool,
+) -> String {
+    let Some(st) = status.filter(|_| !load_failed) else {
+        return "Couldn’t load this guide".into();
+    };
+    if st.refresh_failed {
+        let saved = if items.is_empty() {
+            ""
+        } else {
+            "\nShowing saved listings"
+        };
+        return format!("Guide update failed{saved}");
+    }
+    if !st.linked {
+        return "No guide match for this channel\nUse “Change channel…” to pick one".into();
+    }
+    if items.iter().any(|i| i.now) {
+        String::new()
+    } else {
+        "No current listings".into()
+    }
+}
+
 pub fn guide_view(db: &Db, g: &OpenGuide, now: i64) -> GuideView {
-    let items = guide_entries(
-        db.epg_schedule(g.id, now - BEFORE, now + AFTER)
-            .unwrap_or_default(),
-        now,
-    );
+    let schedule = db.epg_schedule(g.id, now - BEFORE, now + AFTER);
+    let status = db.epg_channel_status(g.id, g.source);
+    let load_failed = schedule.is_err();
+    let items = guide_entries(schedule.unwrap_or_default(), now);
     GuideView {
         title: g.name.clone(),
         scroll_to: items.iter().position(|i| i.now).unwrap_or(0),
+        notice: guide_notice(status.as_ref().ok(), &items, load_failed),
         items,
         picking: g.picking,
         has_link: db.manual_link(g.source, &g.key).ok().flatten().is_some(),
@@ -135,5 +165,46 @@ mod tests {
     #[test]
     fn stop_is_exclusive() {
         assert!(!guide_entries(vec![prog(0, 100, None)], 100)[0].now);
+    }
+
+    fn entry(now: bool) -> GuideEntry {
+        GuideEntry {
+            time: String::new(),
+            progress: 0.0,
+            now,
+            descr: String::new(),
+            title: String::new(),
+        }
+    }
+
+    fn notice(linked: bool, failed: bool, items: &[bool], load_failed: bool) -> String {
+        let st = GuideChannelStatus {
+            linked,
+            refresh_failed: failed,
+        };
+        let items: Vec<_> = items.iter().map(|n| entry(*n)).collect();
+        guide_notice(Some(&st), &items, load_failed)
+    }
+
+    #[test]
+    fn notice_follows_the_status_priority() {
+        assert_eq!(
+            notice(true, true, &[true], true),
+            "Couldn’t load this guide"
+        );
+        assert_eq!(guide_notice(None, &[], false), "Couldn’t load this guide");
+        assert_eq!(
+            notice(true, true, &[true], false),
+            "Guide update failed\nShowing saved listings"
+        );
+        assert_eq!(notice(true, true, &[], false), "Guide update failed");
+        assert!(notice(false, false, &[], false).starts_with("No guide match for this channel"));
+        assert_eq!(notice(true, false, &[true, false], false), "");
+    }
+
+    #[test]
+    fn upcoming_rows_without_an_airing_one_still_say_so() {
+        assert_eq!(notice(true, false, &[false], false), "No current listings");
+        assert_eq!(notice(true, false, &[], false), "No current listings");
     }
 }

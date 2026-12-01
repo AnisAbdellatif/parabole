@@ -5,7 +5,7 @@ import { PlayerControls } from "player-controls.slint";
 import { TopChrome } from "player-top.slint";
 import { ZapCarousel } from "player-zap.slint";
 import { PipControls } from "player-pip.slint";
-import { NerdStats, NextCard } from "player-overlays.slint";
+import { NerdStats, NextCard, RecoveryButton } from "player-overlays.slint";
 
 export component VideoSurface inherits Rectangle {
     // Picture-in-picture: no chrome, just the video and the minimal PiP overlay.
@@ -49,17 +49,28 @@ export component VideoSurface inherits Rectangle {
         }
     }
     if PlayerApi.show-stats && !root.compact: NerdStats { }
-    if PlayerApi.error != "": Text {
-        text: PlayerApi.error;
-        color: Theme.error;
-        wrap: word-wrap;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        width: parent.width - 32px;
-        x: 16px;
-        height: parent.height;
+    if PlayerApi.error != "" || PlayerApi.retry-hint != "": VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        padding: 16px;
+        Text {
+            text: PlayerApi.error != "" ? PlayerApi.error : PlayerApi.retry-hint;
+            color: PlayerApi.error != "" ? Theme.error : Theme.text-muted;
+            font-size: Theme.fs-md;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+        if PlayerApi.recovery && !root.compact: HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            RecoveryButton { text: "Retry"; primary: true; clicked => { PlayerApi.retry(); } }
+            if PlayerApi.recovery-external != "": RecoveryButton {
+                text: PlayerApi.recovery-external;
+                clicked => { PlayerApi.play-external(); }
+            }
+        }
     }
-    if PlayerApi.error == "" && PlayerApi.buffering: Text {
+    if PlayerApi.error == "" && PlayerApi.retry-hint == "" && PlayerApi.buffering: Text {
         text: "Loading…";
         color: Theme.text-muted;
         font-size: Theme.fs-md;

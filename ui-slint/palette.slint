@@ -52,7 +52,7 @@ export component CommandPalette inherits Rectangle {
     animate t { duration: Theme.motion; easing: ease-out; }
     visible: root.shown || root.t > 0.0;
     changed shown => {
-        if (root.shown) { input.focus(); } else { root.closed(); }
+        if (root.shown) { input.focus(); root.reveal(); } else { root.closed(); }
     }
     Rectangle {
         background: Colors.black.with-alpha(0.45 * root.t);
@@ -135,7 +135,10 @@ export component CommandPalette inherits Rectangle {
         }
     }
     property <int> cur: PaletteApi.cursor;
-    changed cur => {
+    property <int> count: PaletteApi.items.length;
+    changed cur => { root.reveal(); }
+    changed count => { root.reveal(); }
+    function reveal() {
         if (root.cur * 44px < -list.content-y) { list.content-y = -root.cur * 44px; }
         else if ((root.cur + 1) * 44px > -list.content-y + list.height) { list.content-y = list.height - (root.cur + 1) * 44px; }
     }

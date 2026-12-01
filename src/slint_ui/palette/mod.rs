@@ -3,8 +3,9 @@ mod run;
 
 use super::state::{SlintApp, with_app};
 use super::{AppWindow, Core, PaletteApi, PaletteItem};
-use parabole_core::model::MediaKind;
+use parabole_core::model::{MediaKind, ProfileId, SourceId};
 use parabole_core::palette::build::{PaletteCtx, PaletteRow};
+use parabole_core::palette::entries::Entry;
 use parabole_core::worker::Event;
 use slint::{ComponentHandle, ModelRc, VecModel};
 use std::time::Duration;
@@ -14,6 +15,18 @@ const DEBOUNCE: Duration = Duration::from_millis(100);
 #[derive(Default)]
 pub struct PaletteArea {
     timer: slint::Timer,
+    resume: Option<Resume>,
+}
+
+/// Search to restore after trying a stream; lives for the app session only.
+struct Resume {
+    profile: ProfileId,
+    query: String,
+    source: SourceId,
+    media: MediaKind,
+    key: String,
+    /// Restored search sent, results not yet accepted.
+    pending: bool,
 }
 
 pub fn connect(win: &AppWindow) {
@@ -33,8 +46,17 @@ pub fn connect(win: &AppWindow) {
 pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
     match ev {
         Event::SearchResults { seq, rows } => {
-            if a.core.palette.accept(seq, rows) {
-                a.palette_rebuild();
+            if a.palette
+                .resume
+                .as_ref()
+                .is_some_and(|r| r.profile != a.profile())
+            {
+                a.palette.resume = None;
+                a.core.palette.open();
+                a.palette_rebuild(0);
+            } else if a.core.palette.accept(seq, rows) {
+                let cursor = a.palette_resume_cursor();
+                a.palette_rebuild(cursor);
             }
             None
         }
@@ -44,19 +66,49 @@ pub fn on_event(a: &mut SlintApp, ev: Event) -> Option<Event> {
 
 impl SlintApp {
     fn open_palette(&mut self) {
-        self.core.palette.open();
         self.palette.timer.stop();
-        self.palette_rebuild();
+        let profile = self.profile();
+        let query = match self.palette.resume.as_mut() {
+            Some(r) if r.profile == profile => {
+                r.pending = true;
+                r.query.clone()
+            }
+            _ => {
+                self.palette.resume = None;
+                String::new()
+            }
+        };
+        if query.is_empty() {
+            self.core.palette.open();
+        } else {
+            self.core.palette.on_edit(&query);
+            let cmd = self.core.palette.search_cmd(profile);
+            self.core.worker.send(cmd);
+        }
+        self.palette_rebuild(0);
         if let Some(w) = self.win.upgrade() {
             let api = w.global::<PaletteApi>();
-            api.set_query("".into());
+            api.set_query(query.into());
             api.set_open(true);
         }
     }
 
+    /// Cursor for freshly accepted results; ends a pending resume.
+    fn palette_resume_cursor(&mut self) -> usize {
+        let Some(r) = self.palette.resume.as_mut().filter(|r| r.pending) else {
+            return 0;
+        };
+        r.pending = false;
+        self.core
+            .palette
+            .cursor_for_stream(r.source, r.media, &r.key)
+            .unwrap_or(0)
+    }
+
     fn palette_edited(&mut self, q: &str) {
+        self.palette.resume = None;
         let search = self.core.palette.on_edit(q);
-        self.palette_rebuild();
+        self.palette_rebuild(0);
         if !search {
             self.palette.timer.stop();
             return;
@@ -71,7 +123,17 @@ impl SlintApp {
             });
     }
 
-    fn palette_rebuild(&mut self) {
+    fn palette_rebuild(&mut self, cursor: usize) {
+        if self.palette.resume.as_ref().is_some_and(|r| r.pending) {
+            // no rows while awaiting the restored search, so Enter cannot run a fuzzy action
+            self.core.palette.entries.clear();
+            if let Some(w) = self.win.upgrade() {
+                let api = w.global::<PaletteApi>();
+                api.set_items(ModelRc::new(VecModel::from(Vec::<PaletteItem>::new())));
+                api.set_cursor(0);
+            }
+            return;
+        }
         let ids: Vec<i64> = self.core.palette.streams.iter().map(|r| r.id).collect();
         let names = self.core.db.category_names(&ids).unwrap_or_default();
         let categories: Vec<_> = if self.core.palette.query.is_empty() {
@@ -102,7 +164,7 @@ impl SlintApp {
         if let Some(w) = self.win.upgrade() {
             let api = w.global::<PaletteApi>();
             api.set_items(ModelRc::new(VecModel::from(items)));
-            api.set_cursor(0);
+            api.set_cursor(cursor as i32);
         }
     }
 
@@ -114,6 +176,21 @@ impl SlintApp {
             return;
         };
         let entry = entry.clone();
+        self.palette.resume = match &entry {
+            Entry::Stream(r)
+                if r.media != MediaKind::Series && !self.core.palette.query.is_empty() =>
+            {
+                Some(Resume {
+                    profile: self.profile(),
+                    query: self.core.palette.query.clone(),
+                    source: r.source_id,
+                    media: r.media,
+                    key: r.key.clone(),
+                    pending: false,
+                })
+            }
+            _ => None,
+        };
         if let Some(w) = self.win.upgrade() {
             w.global::<PaletteApi>().set_open(false);
         }

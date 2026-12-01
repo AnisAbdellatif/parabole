@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
 /// Playing this long resets the live retry budget.
 pub const STABLE_AFTER_S: f64 = 10.0;
+/// How long a gave-up stream waits for its alternate source before the recovery buttons show.
+pub const ALTERNATE_GRACE: Duration = Duration::from_secs(8);
 
 /// What to do when a file ends on its own.
 #[derive(Debug, PartialEq, Eq)]
@@ -35,6 +37,12 @@ pub struct Session {
     pub stream_id: Option<i64>,
     pub attempt: u32,
     pub retry_at: Option<Instant>,
+    /// A reopen was posted and mpv has not loaded the stream (or failed) yet.
+    pub reopening: bool,
+    /// An alternate source was requested; the terminal error stays hidden until then.
+    pub alt_until: Option<Instant>,
+    /// Toast text for when mpv actually loads this session (an automatic source switch).
+    pub announce: Option<String>,
     pub last_save: Instant,
     pub error: Option<String>,
     /// Last seen (position, duration) in seconds; survives the properties vanishing at end of file.
@@ -60,6 +68,9 @@ impl Session {
             stream_id: play.stream_id,
             attempt: 0,
             retry_at: None,
+            reopening: false,
+            alt_until: None,
+            announce: None,
             last_save: Instant::now(),
             error: None,
             known: None,
@@ -92,6 +103,25 @@ impl Session {
 
     pub fn is_live(&self) -> bool {
         self.req.media == MediaKind::Live
+    }
+
+    /// A live stream is being brought back: a retry is queued or its reopen is in flight.
+    pub fn reconnecting(&self) -> bool {
+        self.is_live() && self.error.is_none() && (self.retry_at.is_some() || self.reopening)
+    }
+
+    /// Recovery is still running: reconnecting, or waiting for the alternate source.
+    pub fn recovering(&self, now: Instant) -> bool {
+        self.reconnecting() || self.alt_until.is_some_and(|t| now < t)
+    }
+
+    /// Explicit Retry of a stopped live stream: fresh budget, the reopen is about to be posted.
+    pub fn restart(&mut self) {
+        self.attempt = 0;
+        self.retry_at = None;
+        self.alt_until = None;
+        self.error = None;
+        self.reopening = true;
     }
 
     /// Resume point to store for a VOD session; marks the save time.

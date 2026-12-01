@@ -17,7 +17,7 @@ fn wait_for<T>(h: &Handle, mut pick: impl FnMut(Event) -> Option<T>) -> T {
     }
 }
 
-fn m3u_source(path: &str) -> Source {
+pub(super) fn m3u_source(path: &str) -> Source {
     Source {
         id: 0,
         name: "fixture".into(),
@@ -133,7 +133,7 @@ fn play_failure_is_reported_not_fatal() {
     let _ = std::fs::remove_file(path);
 }
 
-fn worker(db: Db) -> (Worker, Receiver<Event>) {
+pub(super) fn worker(db: Db) -> (Worker, Receiver<Event>) {
     let (cmd_tx, _cmd_rx) = channel();
     let (ev_tx, ev_rx) = channel();
     let (trakt, _trakt_rx) = channel();

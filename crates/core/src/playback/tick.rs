@@ -6,6 +6,8 @@ use crate::player::Notice;
 use crate::worker::Command;
 use std::time::Instant;
 
+const GAVE_UP: &str = "The stream stopped and could not be reopened";
+
 /// What mpv reported since the last step.
 pub struct TickInput<'a> {
     pub notices: &'a [Notice],
@@ -20,8 +22,10 @@ pub enum TickAction {
     RecordFailure,
     /// `quality::on_tick`.
     Quality,
-    /// The retry timer fired: reopen the stream; a failure becomes `Session::error`.
+    /// The retry timer fired: reopen the stream; a failed post goes to `reopen_failed`.
     Reopen,
+    /// mpv loaded the stream a source switch asked for: toast the text.
+    Announce(String),
     Send(Box<Command>),
     /// The file finished: `scrobble::stop(.., true)`.
     ScrobbleStop,
@@ -37,34 +41,68 @@ pub enum TickAction {
     StopEmbedded,
 }
 
+/// Spends one retry (or gives up) for a live stream that failed; the stream to switch away from on give-up.
+fn fail(
+    s: &mut Session,
+    action: EndAction,
+    now: Instant,
+    out: &mut Vec<TickAction>,
+) -> Option<i64> {
+    match action {
+        EndAction::Retry(d) => {
+            s.attempt += 1;
+            s.retry_at = Some(now + d);
+            None
+        }
+        EndAction::GiveUp => {
+            s.error = Some(GAVE_UP.into());
+            s.retry_at = None;
+            if s.is_live() {
+                out.push(TickAction::RecordFailure);
+            }
+            s.stream_id.filter(|_| s.is_live())
+        }
+        EndAction::Finish => None,
+    }
+}
+
+/// The reopen could not even be posted to mpv: it is one more failure of the bounded retry flow.
+pub fn reopen_failed(s: &mut Session, now: Instant) -> Vec<TickAction> {
+    s.reopening = false;
+    let mut out = Vec::new();
+    let action = end_action(s.req.media, s.attempt, true);
+    let alt = fail(s, action, now, &mut out);
+    out.extend(alt.map(TickAction::SwitchAlternate));
+    out
+}
+
 pub fn step(s: &mut Session, input: &TickInput) -> Vec<TickAction> {
     let mut out = Vec::new();
     let mut finished = false;
+    let mut ended = false;
     let mut give_up = None;
     for notice in input.notices {
-        let Notice::Ended { failed } = notice else {
-            continue;
-        };
-        match end_action(s.req.media, s.attempt, *failed) {
-            EndAction::Retry(d) => {
-                s.attempt += 1;
-                s.retry_at = Some(input.now + d);
+        match notice {
+            Notice::Loaded => {
+                s.reopening = false;
+                out.extend(s.announce.take().map(TickAction::Announce));
             }
-            EndAction::GiveUp => {
-                s.error = Some("The stream stopped and could not be reopened".into());
-                give_up = s.stream_id.filter(|_| s.is_live());
-                if s.is_live() {
-                    out.push(TickAction::RecordFailure);
+            Notice::Ended { failed } => {
+                ended = true;
+                s.reopening = false;
+                match end_action(s.req.media, s.attempt, *failed) {
+                    EndAction::Finish => finished = true,
+                    action => give_up = fail(s, action, input.now, &mut out).or(give_up),
                 }
             }
-            EndAction::Finish => finished = true,
         }
     }
     out.push(TickAction::Quality);
     if let Some(pos) = input.time_pos {
-        if pos > STABLE_AFTER_S {
+        // time-pos can still hold the old value when the end is reported; only a clean sample counts
+        let clean = !ended && s.retry_at.is_none() && !s.reopening && s.error.is_none();
+        if clean && pos > STABLE_AFTER_S {
             s.attempt = 0;
-            s.error = None;
         }
         if let Some(dur) = input.duration {
             s.known = Some((pos, dur));
@@ -72,6 +110,7 @@ pub fn step(s: &mut Session, input: &TickInput) -> Vec<TickAction> {
     }
     if s.retry_at.is_some_and(|at| input.now >= at) {
         s.retry_at = None;
+        s.reopening = true;
         out.push(TickAction::Reopen);
     }
     if finished {

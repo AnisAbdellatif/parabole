@@ -45,6 +45,7 @@ pub fn push(a: &SlintApp) {
     api.set_guide_scroll_to(first);
     api.set_guide_picking(v.picking);
     api.set_guide_has_link(v.has_link);
+    api.set_guide_notice(v.notice.into());
     api.set_guide_open(true);
 }
 

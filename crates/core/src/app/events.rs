@@ -1,5 +1,6 @@
 //! Worker events that change app state, reduced to what the UI must then do.
 use super::AppCore;
+use crate::epg::guides_dialog::scrub;
 use crate::player::PlayerKind;
 use crate::worker::{Event, ScanStatus};
 
@@ -39,16 +40,36 @@ pub fn reduce(core: &mut AppCore, ev: Event) -> Vec<UiEffect> {
             core.refreshing.insert(id);
             vec![UiEffect::PushStatus]
         }
-        Event::RefreshDone(id, res) => {
+        Event::RefreshDone(id, Ok(())) => {
             core.refreshing.remove(&id);
-            let mut out = Vec::new();
-            if let Err(e) = res {
-                out.push(UiEffect::Toast(format!("Refresh failed: {e}")));
-            }
-            out.push(UiEffect::ReloadSources);
+            vec![UiEffect::ReloadSources]
+        }
+        // The old catalog is kept: refresh only the source metadata, not the lists being browsed.
+        Event::RefreshDone(id, Err(e)) => {
+            core.refreshing.remove(&id);
+            let scope = core.state.source;
+            let mut out: Vec<_> = core
+                .reload_sources()
+                .into_iter()
+                .map(UiEffect::Toast)
+                .collect();
+            out.push(UiEffect::Toast(format!(
+                "Refresh failed, keeping saved channels: {}",
+                scrub(&e)
+            )));
+            // a vanished source changes the browse scope, which needs the full reload
+            out.push(if core.state.source == scope {
+                UiEffect::PushStatus
+            } else {
+                UiEffect::ReloadSources
+            });
             out
         }
-        Event::EpgUpdated(_, Err(e)) => vec![UiEffect::Toast(format!("Guide update failed: {e}"))],
+        // saved listings stay; repaint now so the guide panel shows the failure
+        Event::EpgUpdated(_, Err(e)) => vec![
+            UiEffect::Toast(format!("Guide update failed: {}", scrub(&e))),
+            UiEffect::RefreshEpg,
+        ],
         Event::EpgUpdated(_, Ok(())) | Event::EpgRelinked => vec![UiEffect::RefreshEpg],
         Event::Playing { title, kind, .. } => {
             core.playing_id = core.play_req;
@@ -96,11 +117,18 @@ mod tests {
         let fx = reduce(&mut core, Event::RefreshStarted(4));
         assert!(core.refreshing.contains(&4));
         assert_eq!(texts(&fx), ["PushStatus"]);
-        let fx = reduce(&mut core, Event::RefreshDone(4, Err("timeout".into())));
+        let fx = reduce(
+            &mut core,
+            Event::RefreshDone(4, Err("get https://h/p?password=x: timeout".into())),
+        );
         assert!(core.refreshing.is_empty());
+        // no browse reload: the saved catalog and the user's place stay as they are
         assert_eq!(
             texts(&fx),
-            [r#"Toast("Refresh failed: timeout")"#, "ReloadSources"]
+            [
+                r#"Toast("Refresh failed, keeping saved channels: get <url> timeout")"#,
+                "PushStatus"
+            ]
         );
         assert_eq!(
             texts(&reduce(&mut core, Event::RefreshDone(4, Ok(())))),
@@ -111,10 +139,42 @@ mod tests {
     }
 
     #[test]
+    fn failed_refresh_updates_the_source_metadata_in_place() {
+        let (mut core, dir) = started("events-refresh-meta");
+        let src = crate::model::Source {
+            id: 0,
+            name: "A".into(),
+            kind: crate::model::SourceKind::M3uUrl,
+            url: "http://example.test/a.m3u".into(),
+            username: None,
+            password: None,
+            user_agent: None,
+            mirrors: Vec::new(),
+            output_format: None,
+            last_refresh: None,
+            last_error: None,
+        };
+        let id = core.db.add_source(core.profile(), &src).unwrap();
+        core.reload_sources();
+        core.state.source = Some(id);
+        core.db.set_refresh_result(id, Some("timeout")).unwrap();
+        reduce(&mut core, Event::RefreshStarted(id));
+        let fx = reduce(&mut core, Event::RefreshDone(id, Err("timeout".into())));
+        assert_eq!(core.sources[0].last_error.as_deref(), Some("timeout"));
+        assert_eq!(core.state.source, Some(id));
+        assert!(!texts(&fx).iter().any(|e| e == "ReloadSources"));
+        drop(core);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn error_events_become_toasts() {
         let (mut core, dir) = started("events-errors");
         let fx = reduce(&mut core, Event::EpgUpdated(1, Err("404".into())));
-        assert_eq!(texts(&fx), [r#"Toast("Guide update failed: 404")"#]);
+        assert_eq!(
+            texts(&fx),
+            [r#"Toast("Guide update failed: 404")"#, "RefreshEpg"]
+        );
         assert_eq!(
             texts(&reduce(&mut core, Event::EpgUpdated(1, Ok(())))),
             ["RefreshEpg"]

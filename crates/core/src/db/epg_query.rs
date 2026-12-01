@@ -65,4 +65,37 @@ impl Db {
         let rows = stmt.query_map((stream_id, from, to), |r| programme(r, 0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
+
+    /// Programmes overlapping [from, to) per stream id, ordered by start then stop; streams with none are absent.
+    pub fn epg_schedules(
+        &self,
+        stream_ids: &[i64],
+        from: i64,
+        to: i64,
+    ) -> Result<HashMap<i64, Vec<Programme>>> {
+        let mut out: HashMap<i64, Vec<Programme>> = HashMap::new();
+        if from >= to {
+            return Ok(out);
+        }
+        let mut ids = stream_ids.to_vec();
+        ids.sort_unstable();
+        ids.dedup();
+        for chunk in ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            let mut stmt = self.conn.prepare(&format!(
+                "SELECT e.stream_id, p.channel, p.start, p.stop, p.title, p.descr
+                 FROM stream_epg e
+                 JOIN epg_guides g ON g.id = e.guide_id AND g.enabled = 1
+                 JOIN epg_programmes p ON p.guide_id = e.guide_id AND p.channel = e.channel
+                 WHERE e.stream_id IN ({marks}) AND p.stop > ? AND p.start < ?
+                 ORDER BY e.stream_id, p.start, p.stop"
+            ))?;
+            let params = chunk.iter().copied().chain([from, to]);
+            let mut rows = stmt.query(rusqlite::params_from_iter(params))?;
+            while let Some(r) = rows.next()? {
+                out.entry(r.get(0)?).or_default().push(programme(r, 1)?);
+            }
+        }
+        Ok(out)
+    }
 }
