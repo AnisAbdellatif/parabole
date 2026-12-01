@@ -2,6 +2,7 @@ mod account;
 mod alternates;
 mod copy_favorites;
 mod epg;
+mod epg_status;
 mod fts_refresh;
 mod groups;
 mod import_scale;

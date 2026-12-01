@@ -18,6 +18,37 @@ export component NerdStats inherits Rectangle {
     }
 }
 
+// Button of the stopped-stream card; Tab reaches it, Enter or Space presses it.
+export component RecoveryButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary: false;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 32px;
+    min-width: label.preferred-width + 32px;
+    border-radius: 16px;
+    border-width: key.has-focus ? 2px : 0px;
+    border-color: Theme.text;
+    background: root.primary ? Theme.accent : ta.has-hover ? Theme.surface-hover : Theme.surface;
+    label := Text {
+        text: root.text;
+        color: root.primary ? Theme.on-accent : Theme.text;
+        font-size: Theme.fs-sm;
+        font-weight: Theme.medium;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    key := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
 export component NextCard inherits Rectangle {
     background: #000000d7;
     TouchArea { }

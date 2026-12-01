@@ -5,8 +5,12 @@ use crate::worker::Command;
 /// What the UI does after a give-up.
 #[derive(Debug)]
 pub enum Switch {
-    /// Toast the text, then send the command.
-    Play(Box<Command>, String),
+    /// Send the command and say the source is being tried; the switch is only real once mpv loads it.
+    Play {
+        command: Box<Command>,
+        stream_id: i64,
+        source: String,
+    },
     Failed(String),
 }
 
@@ -40,7 +44,19 @@ pub fn pick_alternate(
         stream_id: id,
         kind: None,
     });
-    Some(Switch::Play(command, format!("Switched to {source}")))
+    Some(Switch::Play {
+        command,
+        stream_id: id,
+        source,
+    })
+}
+
+pub fn trying_text(source: &str) -> String {
+    format!("Trying {source}…")
+}
+
+pub fn switched_text(source: &str) -> String {
+    format!("Switched to {source}")
 }
 
 #[cfg(test)]
@@ -58,11 +74,15 @@ mod tests {
     fn switches_once_per_channel() {
         let mut switched = None;
         let r = pick_alternate(1, 5, &mut switched, None, || Ok(vec![alt(2), alt(3)]));
-        let Some(Switch::Play(cmd, toast)) = r else {
+        let Some(Switch::Play {
+            command, source, ..
+        }) = r
+        else {
             panic!("{r:?}");
         };
-        assert!(matches!(*cmd, Command::Play { stream_id: 2, .. }));
-        assert_eq!(toast, "Switched to src2");
+        assert!(matches!(*command, Command::Play { stream_id: 2, .. }));
+        assert_eq!(trying_text(&source), "Trying src2…");
+        assert_eq!(switched_text(&source), "Switched to src2");
         assert_eq!(switched, Some(2));
         // the alternate failed too: no second switch, and the guard resets
         assert!(pick_alternate(2, 5, &mut switched, None, || Ok(vec![alt(1)])).is_none());
@@ -74,10 +94,10 @@ mod tests {
         let mut switched = None;
         let smart = Some((7, "B".to_string()));
         let r = pick_alternate(1, 5, &mut switched, smart, || panic!("queried"));
-        let Some(Switch::Play(cmd, _)) = r else {
+        let Some(Switch::Play { command, .. }) = r else {
             panic!("{r:?}");
         };
-        assert!(matches!(*cmd, Command::Play { stream_id: 7, .. }));
+        assert!(matches!(*command, Command::Play { stream_id: 7, .. }));
         assert_eq!(switched, Some(7));
     }
 

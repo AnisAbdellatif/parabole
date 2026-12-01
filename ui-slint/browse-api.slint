@@ -160,6 +160,7 @@ export global BrowseApi {
     // Manual channel link: Rust sets picking/has-link/hits; query is cleared by Rust on start.
     in property <bool> guide-picking: false;
     in property <bool> guide-has-link: false;
+    in property <string> guide-notice;
     in-out property <string> guide-query;
     in property <[string]> guide-hits;
     callback guide-pick-start();

@@ -18,7 +18,12 @@ pub struct PlayerView {
     pub tag: &'static str,
     pub title: String,
     pub meta: String,
+    /// Terminal failure text; empty while a retry or an alternate source is still pending.
     pub error: String,
+    /// "Reconnecting…" while a live stream is being brought back; empty otherwise.
+    pub retry_hint: String,
+    /// A live stream gave up with nothing pending: offer Retry and an external player.
+    pub recovery: bool,
     /// Channel number being typed.
     pub zap_text: String,
     /// "Up next" label, empty when no countdown runs.
@@ -26,7 +31,18 @@ pub struct PlayerView {
     pub next_secs: i32,
 }
 
+fn retry_hint(s: &Session, now: Instant) -> &'static str {
+    if s.reconnecting() {
+        "Reconnecting…"
+    } else if s.recovering(now) {
+        "Trying another source…"
+    } else {
+        ""
+    }
+}
+
 pub fn view(s: &Session, st: &PlayerState, zap_text: Option<&str>, now: Instant) -> PlayerView {
+    let recovering = s.recovering(now);
     let (next_label, next_secs) = s.autonext.as_ref().map_or((String::new(), 0), |n| {
         let left = n.deadline.saturating_duration_since(now);
         (n.label.clone(), left.as_secs() as i32 + 1)
@@ -34,7 +50,7 @@ pub fn view(s: &Session, st: &PlayerState, zap_text: Option<&str>, now: Instant)
     PlayerView {
         paused: st.paused,
         // no position yet means the file has not started, or a retry is pending
-        buffering: st.buffering || s.retry_at.is_some() || st.time_pos.is_none(),
+        buffering: st.buffering || s.retry_at.is_some() || s.reopening || st.time_pos.is_none(),
         is_live: s.is_live(),
         muted: st.muted,
         volume: st.volume as f32,
@@ -45,7 +61,9 @@ pub fn view(s: &Session, st: &PlayerState, zap_text: Option<&str>, now: Instant)
         tag: if s.is_live() { "LIVE" } else { "VOD" },
         title: s.req.title.clone(),
         meta: meta_line(s.req.media, st.duration),
-        error: s.error.clone().unwrap_or_default(),
+        error: s.error.clone().filter(|_| !recovering).unwrap_or_default(),
+        retry_hint: retry_hint(s, now).into(),
+        recovery: s.is_live() && s.error.is_some() && !recovering,
         zap_text: zap_text.unwrap_or_default().to_string(),
         next_label,
         next_secs,

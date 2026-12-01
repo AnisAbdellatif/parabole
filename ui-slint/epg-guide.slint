@@ -7,6 +7,7 @@ import { DButton, DField } from "dialog-kit.slint";
 // Channel guide card; same look as DetailsPanel. Rows have a fixed height so the airing one can be scrolled to.
 export component GuidePanel inherits Rectangle {
     property <length> row-h: 64px;
+    property <length> notice-h: BrowseApi.guide-notice == "" ? 0px : 48px;
     background: #000000b0;
     TouchArea { clicked => { BrowseApi.guide-closed(); } }
     card := Rectangle {
@@ -72,20 +73,25 @@ export component GuidePanel inherits Rectangle {
                 }
             }
         }
-        if BrowseApi.guide.length == 0 && !BrowseApi.guide-picking: Text {
+        if BrowseApi.guide-notice != "" && !BrowseApi.guide-picking: Text {
             x: 20px;
             y: 56px;
             width: parent.width - 40px;
+            height: root.notice-h;
             wrap: word-wrap;
-            text: "No guide data for this channel. Use “Change channel…” to pick it from a guide.";
+            overflow: elide;
+            vertical-alignment: top;
+            text: BrowseApi.guide-notice;
             color: Theme.text-muted;
             font-size: Theme.fs-md;
+            accessible-role: text;
+            accessible-label: BrowseApi.guide-notice;
         }
         if !BrowseApi.guide-picking: list := Flickable {
             x: 20px;
-            y: 56px;
+            y: 56px + root.notice-h;
             width: parent.width - 40px;
-            height: parent.height - 72px;
+            height: parent.height - 72px - root.notice-h;
             content-height: BrowseApi.guide.length * root.row-h;
             init => {
                 self.content-y = -min(BrowseApi.guide-scroll-to * root.row-h, max(0px, self.content-height - self.height));

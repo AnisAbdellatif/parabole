@@ -2,6 +2,7 @@
 use super::super::state::SlintApp;
 use super::super::{AppWindow, PlayerApi, TrackItem};
 use parabole_core::playback::chrome;
+use parabole_core::playback::recovery::external_label;
 use parabole_core::playback::view::{track_rows, view};
 use parabole_core::player::{TrackInfo, TrackKind};
 use slint::{ComponentHandle, ModelRc, SharedString};
@@ -39,6 +40,8 @@ pub fn push(a: &mut SlintApp) {
         api.set_pip(false);
         api.set_next_label(SharedString::new());
         api.set_zap_text(SharedString::new());
+        api.set_retry_hint(SharedString::new());
+        api.set_recovery(false);
         return;
     };
     let st = core.state();
@@ -63,6 +66,16 @@ pub fn push(a: &mut SlintApp) {
     api.set_title(v.title.into());
     api.set_meta(v.meta.into());
     api.set_error(v.error.into());
+    api.set_retry_hint(v.retry_hint.into());
+    if v.recovery && !ar.recovery_probed {
+        ar.recovery_ext = super::recovery::probe(&ar.settings);
+        ar.recovery_probed = true;
+    } else if !v.recovery {
+        ar.recovery_probed = false;
+    }
+    api.set_recovery(v.recovery);
+    let ext = ar.recovery_ext.clone().filter(|_| v.recovery);
+    api.set_recovery_external(ext.map(external_label).unwrap_or_default().into());
     api.set_zap_text(v.zap_text.into());
     api.set_next_label(v.next_label.into());
     api.set_next_secs(v.next_secs);
