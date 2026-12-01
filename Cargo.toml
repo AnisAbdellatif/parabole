@@ -4,7 +4,7 @@ resolver = "3"
 
 [package]
 name = "parabole"
-version = "0.3.0-beta.1"
+version = "0.3.0-beta.2"
 edition = "2024"
 default-run = "parabole"
 

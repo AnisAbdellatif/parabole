@@ -1,4 +1,10 @@
 # Changelog
+## 0.3.0-beta.2
+- Live: cross-channel TV guide grid, recovery actions, honest guide status, failed refreshes keep the last guide.
+- Command palette resumes your search after trying a stream.
+- Settings: Updates tab (version, channel toggle, check and install).
+- Sports tab shows team logos.
+- Beta builds are named "Parabole (Beta)".
 
 ## 0.3.0-beta.1
 
