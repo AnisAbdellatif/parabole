@@ -12,6 +12,7 @@ import { PlayerPane, PlayerPaneBottom, PlayerOverlay } from "player-pane.slint";
 import { DialogHost } from "dialog-host.slint";
 import { PlayerApi } from "player-api.slint";
 import { BrowseApi } from "browse-api.slint";
+import { GuideGridApi } from "epg-grid-api.slint";
 import { DialogApi } from "dialog-api.slint";
 import { CommandPalette } from "palette.slint";
 import { PaletteApi } from "palette-api.slint";
@@ -20,9 +21,10 @@ import { SportsApi } from "sports-api.slint";
 import { AppearanceApi } from "dialog-appearance.slint";
 import { ScanApi } from "dialog-scan.slint";
 
-export { Core, Theme, PlayerApi, BrowseApi, DialogApi, PaletteApi, AppearanceApi, SportsApi, ScanApi }
+export { Core, Theme, PlayerApi, BrowseApi, GuideGridApi, DialogApi, PaletteApi, AppearanceApi, SportsApi, ScanApi }
 export { ScanCat } from "dialog-scan.slint";
 export { KeyHint } from "player-api.slint";
+export { GridBlock, GridRowItem, GridTick } from "epg-grid-api.slint";
 export { StreamItem, SidebarItem, ToastItem, SourceRow, ProfileRow, TrackItem, SportsRow, SportsChannel, CheckItem, GuideRowItem } from "types.slint";
 
 export component AppWindow inherits Window {
@@ -46,7 +48,7 @@ export component AppWindow inherits Window {
 
     keys := FocusScope {
         key-pressed(e) => {
-            if (PaletteApi.key(e) || DialogApi.key(e) || PlayerApi.key(e)) { return accept; }
+            if (PaletteApi.key(e) || DialogApi.key(e) || PlayerApi.key(e) || GuideGridApi.key(e)) { return accept; }
             if (Core.tab == 3) {
                 if (SportsApi.key(e)) { return accept; }
             } else if (BrowseApi.key(e)) { return accept; }

@@ -1,4 +1,5 @@
 //! TV guide: now-line on live rows, per-channel guide panel, player now-line.
+pub mod grid;
 pub mod guide;
 mod guide_pick;
 use parabole_core::epg::{format, view};
@@ -15,6 +16,7 @@ const TICK: Duration = Duration::from_secs(60);
 #[derive(Default)]
 pub struct EpgArea {
     timer: slint::Timer,
+    grid: grid::GridState,
 }
 
 /// Now/next for the live rows; DB errors give an empty map (the line is a hint).
@@ -30,6 +32,7 @@ pub fn refresh(a: &mut SlintApp) {
     a.streams.refresh_epg(map);
     push_player(a);
     guide::push(a);
+    grid::push(a);
 }
 
 /// Sets the player's "title · N min left" line for the playing live stream.
@@ -46,6 +49,7 @@ pub fn push_player(a: &SlintApp) {
 }
 
 pub fn install(a: &mut SlintApp) {
+    grid::connect(a);
     a.epg.timer.start(slint::TimerMode::Repeated, TICK, || {
         with_app(refresh);
     });

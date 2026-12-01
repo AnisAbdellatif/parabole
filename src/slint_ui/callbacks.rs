@@ -27,6 +27,7 @@ pub(crate) fn clear_search(a: &mut SlintApp) {
 }
 
 pub(crate) fn select(a: &mut SlintApp, sel: Sel) {
+    super::epg::grid::close(a);
     a.core.select(sel);
     reset_search_ui(a);
     reset_cursor(a);
@@ -36,6 +37,7 @@ pub(crate) fn select(a: &mut SlintApp, sel: Sel) {
 }
 
 pub(crate) fn switch_tab(a: &mut SlintApp, i: i32) {
+    super::epg::grid::close(a);
     let tab = Tab::from_index(i);
     if tab == Tab::Sports {
         a.core.enter_sports();
@@ -60,6 +62,7 @@ pub fn connect(win: &AppWindow) {
     });
     core.on_profile_selected(|i| {
         with_app(|a| {
+            super::epg::grid::close(a);
             a.core.select_profile(i);
             reset_search_ui(a);
             super::browse::close_series(a);
@@ -69,6 +72,7 @@ pub fn connect(win: &AppWindow) {
     });
     core.on_source_selected(|i| {
         with_app(|a| {
+            super::epg::grid::close(a);
             a.core.select_source(i);
             reset_search_ui(a);
             reset_cursor(a);

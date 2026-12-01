@@ -1,0 +1,252 @@
+// Cross-channel TV guide: channel column + programme blocks on one shared time axis. State: epg-grid-api.slint.
+import { Theme } from "theme.slint";
+import { Core } from "core.slint";
+import { GuideGridApi } from "epg-grid-api.slint";
+
+export component GridButton inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    in property <bool> enabled: true;
+    in property <bool> checked: false;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checked;
+    accessible-checked: root.checked;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    height: 30px;
+    width: max(30px, caption.preferred-width + 20px);
+    border-radius: Theme.radius;
+    border-width: 1px;
+    opacity: root.enabled ? 1 : 0.45;
+    background: root.checked ? Theme.accent : (ta.has-hover && root.enabled ? Theme.surface-hover : Theme.surface);
+    border-color: root.checked ? Theme.accent : Theme.border;
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    caption := Text {
+        width: parent.width;
+        height: parent.height;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.text;
+        color: root.checked ? Theme.on-accent : Theme.text;
+        font-size: Theme.fs-sm;
+        font-weight: Theme.medium;
+    }
+}
+
+component Pager inherits HorizontalLayout {
+    callback step(int);
+    spacing: 8px;
+    GridButton { text: "‹"; label: "Previous channels"; enabled: GuideGridApi.has-prev; clicked => { root.step(-1); } }
+    Text {
+        text: GuideGridApi.range;
+        color: Theme.text-muted;
+        font-size: Theme.fs-sm;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    GridButton { text: "›"; label: "Next channels"; enabled: GuideGridApi.has-next; clicked => { root.step(1); } }
+}
+
+// Rows have a fixed height so the cursor row can be scrolled into view.
+component GridBody inherits Rectangle {
+    in property <length> chan-w;
+    in property <length> tl-w;
+    in property <length> row-h;
+    in property <bool> narrow;
+    callback interacted();
+    property <int> cur: GuideGridApi.cursor;
+    property <int> pg: GuideGridApi.page;
+    clip: true;
+    function reveal() {
+        let y = root.cur * root.row-h;
+        if (y + root.row-h > -fl.content-y + fl.height) { fl.content-y = -(y + root.row-h - fl.height); }
+        else if (y < -fl.content-y) { fl.content-y = -y; }
+    }
+    changed cur => { root.reveal(); }
+    changed pg => { fl.content-y = 0px; root.reveal(); }
+    // behind the rows so the lines never cross text
+    for t in GuideGridApi.ticks: Rectangle {
+        x: root.chan-w + t.pos * root.tl-w;
+        width: 1px;
+        background: Theme.divider;
+    }
+    fl := Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-width: parent.width;
+        content-height: GuideGridApi.rows.length * root.row-h;
+        for r[i] in GuideGridApi.rows: Rectangle {
+            y: i * root.row-h;
+            width: fl.width;
+            height: root.row-h;
+            background: i == GuideGridApi.cursor ? Theme.selected-bg : (rta.has-hover && r.available ? Theme.surface-hover : transparent);
+            accessible-role: button;
+            accessible-label: r.name;
+            accessible-description: r.available ? "Tune to this channel live" : "Unavailable";
+            accessible-enabled: r.available;
+            accessible-action-default => { GuideGridApi.row-activated(i); }
+            rta := TouchArea { enabled: r.available; clicked => { GuideGridApi.row-activated(i); root.interacted(); } }
+            Rectangle { x: 0px; width: 3px; background: Theme.accent; visible: i == GuideGridApi.cursor; }
+            Text {
+                x: 10px;
+                width: root.chan-w - (root.narrow ? 14px : 80px);
+                height: parent.height;
+                text: r.name;
+                color: r.available ? Theme.text : Theme.text-faint;
+                font-size: Theme.fs-md;
+                font-weight: Theme.medium;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if !root.narrow: Rectangle {
+                x: root.chan-w - 66px;
+                y: (parent.height - 22px) / 2;
+                width: 58px;
+                height: 22px;
+                border-radius: 11px;
+                border-width: 1px;
+                border-color: r.available ? Theme.accent : Theme.border;
+                Text {
+                    text: "Watch";
+                    color: r.available ? Theme.accent : Theme.text-faint;
+                    font-size: Theme.fs-xs;
+                    font-weight: Theme.medium;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                x: root.chan-w;
+                width: root.tl-w;
+                height: parent.height;
+                clip: true;
+                for b in r.blocks: Rectangle {
+                    x: b.x * root.tl-w + 1px;
+                    y: 5px;
+                    width: max(2px, b.w * root.tl-w - 2px);
+                    height: root.row-h - 10px;
+                    border-radius: Theme.radius / 2;
+                    border-width: 1px;
+                    border-color: b.now ? Theme.selected-border : Theme.border;
+                    background: b.now ? Theme.selected-bg : Theme.surface;
+                    clip: true;
+                    accessible-role: text;
+                    accessible-label: b.label;
+                    if parent.width > 30px: VerticalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        alignment: center;
+                        Text { text: b.title; color: Theme.text; font-size: Theme.fs-sm; font-weight: b.now ? Theme.semibold : Theme.medium; overflow: elide; }
+                        if parent.width > 96px: Text { text: b.time; color: Theme.text-dim; font-size: Theme.fs-xs; overflow: elide; }
+                    }
+                }
+                if r.blocks.length == 0: Text {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    height: parent.height;
+                    text: r.note;
+                    color: Theme.text-dim;
+                    font-size: Theme.fs-sm;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.divider; }
+        }
+    }
+    if GuideGridApi.now-pos >= 0: Rectangle {
+        x: root.chan-w + GuideGridApi.now-pos * root.tl-w - 1px;
+        width: 2px;
+        background: Theme.accent;
+    }
+}
+
+// Fills the browse area; the list underneath stays mounted but hidden.
+export component GuideGrid inherits Rectangle {
+    callback interacted();
+    property <bool> narrow: root.width < 560px;
+    property <bool> tight: root.width < 440px;
+    property <length> pad: root.narrow ? 12px : 20px;
+    property <length> chan-w: root.narrow ? 112px : 188px;
+    property <length> row-h: max(48px, Theme.fs-sm + Theme.fs-xs + 24px);
+    property <length> tl-w: max(0px, root.width - 2 * root.pad - root.chan-w);
+    property <bool> all-ticks: root.tl-w / 6 >= 50px;
+    background: Theme.panel;
+    TouchArea { }
+    VerticalLayout {
+        padding-left: root.pad;
+        padding-right: root.pad;
+        padding-top: 12px;
+        padding-bottom: 8px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 32px;
+            spacing: 10px;
+            GridButton { text: "Close"; label: "Close TV guide"; clicked => { GuideGridApi.close-requested(); root.interacted(); } }
+            Text {
+                text: Core.list-title;
+                color: Theme.text;
+                font-size: Theme.fs-lg;
+                font-weight: Theme.semibold;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+        HorizontalLayout {
+            height: 32px;
+            spacing: 8px;
+            GridButton { text: "Now"; label: "Current three hours"; checked: !GuideGridApi.later; clicked => { GuideGridApi.window-picked(false); root.interacted(); } }
+            GridButton { text: "Later"; label: "Next three hours"; checked: GuideGridApi.later; clicked => { GuideGridApi.window-picked(true); root.interacted(); } }
+            if !root.narrow: Text { text: GuideGridApi.window-label; color: Theme.text-dim; font-size: Theme.fs-sm; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+            if !root.tight: Pager { step(d) => { GuideGridApi.page-step(d); root.interacted(); } }
+        }
+        if root.tight: Pager { height: 32px; step(d) => { GuideGridApi.page-step(d); root.interacted(); } }
+        if GuideGridApi.notice != "": VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 12px;
+            Text { text: GuideGridApi.notice; color: Theme.text-muted; font-size: Theme.fs-md; horizontal-alignment: center; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: center;
+                GridButton { text: "Retry"; clicked => { GuideGridApi.page-step(0); root.interacted(); } }
+            }
+        }
+        if GuideGridApi.notice == "": Rectangle {
+            height: 22px;
+            Text { x: 10px; width: root.chan-w - 14px; height: parent.height; text: "Channel"; color: Theme.text-dim; font-size: Theme.fs-xs; vertical-alignment: center; }
+            for t in GuideGridApi.ticks: Text {
+                x: root.chan-w + t.pos * root.tl-w + 4px;
+                width: 48px;
+                height: parent.height;
+                visible: root.all-ticks || t.major;
+                text: t.label;
+                color: Theme.text-dim;
+                font-size: Theme.fs-xs;
+                vertical-alignment: center;
+            }
+            if GuideGridApi.now-pos >= 0: Rectangle {
+                x: root.chan-w + GuideGridApi.now-pos * root.tl-w - 4px;
+                y: parent.height - 8px;
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: Theme.accent;
+            }
+        }
+        if GuideGridApi.notice == "": Rectangle { height: 1px; background: Theme.divider; }
+        if GuideGridApi.notice == "": GridBody {
+            vertical-stretch: 1;
+            chan-w: root.chan-w;
+            tl-w: root.tl-w;
+            row-h: root.row-h;
+            narrow: root.narrow;
+            interacted => { root.interacted(); }
+        }
+    }
+}

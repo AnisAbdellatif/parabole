@@ -3,6 +3,8 @@ import { Core } from "core.slint";
 import { BrowseApi } from "browse-api.slint";
 import { ContextMenu } from "browse-menu.slint";
 import { DropPill } from "drop-pill.slint";
+import { GuideGridApi } from "epg-grid-api.slint";
+import { GridButton } from "epg-grid.slint";
 
 export component ListHeader inherits Rectangle {
     height: 58px + (BrowseApi.chips.length > 0 ? 38px : 0px);
@@ -31,6 +33,11 @@ export component ListHeader inherits Rectangle {
                 vertical-alignment: center;
             }
             Rectangle { horizontal-stretch: 1; }
+            if GuideGridApi.can-open: GridButton {
+                text: "TV guide";
+                label: "TV guide, " + Core.mod-label + "G";
+                clicked => { GuideGridApi.open-requested(); }
+            }
             if BrowseApi.sort-visible: sort := DropPill {
                 label: "Sort: " + BrowseApi.sort-label;
                 clicked => { menu.open(sort.absolute-position.x + sort.width - 180px, sort.absolute-position.y + sort.height + 4px); }
