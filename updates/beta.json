@@ -1,18 +1,18 @@
 {
-  "version": "0.3.0-beta.1",
-  "notes_url": "https://github.com/AnisAbdellatif/parabole/releases/tag/v0.3.0-beta.1",
+  "version": "0.3.0-beta.2",
+  "notes_url": "https://github.com/AnisAbdellatif/parabole/releases/tag/v0.3.0-beta.2",
   "assets": {
     "macos-aarch64": {
-      "url": "https://github.com/AnisAbdellatif/parabole/releases/download/v0.3.0-beta.1/Parabole-0.3.0-beta.1-macos-arm64.dmg",
-      "sig": "da656be77865de93bf126e0aa44179201e83cc35cf90c2e5938035c2435ba4ef1b89fedf86ddff6fd3eac69745c09642a345d8603c1769ae81c1500a65e86c04"
+      "url": "https://github.com/AnisAbdellatif/parabole/releases/download/v0.3.0-beta.2/Parabole-0.3.0-beta.2-macos-arm64.dmg",
+      "sig": "a9f6a0ae8d0a8a4719056ac524198a8d8e8b8598879e57e7c67991cc1254349c731dda4cbbe6f7b872dfd8fe75566daa03b9051d5870ac8e52ea923bd80a9802"
     },
     "windows-x86_64": {
-      "url": "https://github.com/AnisAbdellatif/parabole/releases/download/v0.3.0-beta.1/Parabole-0.3.0-beta.1-windows-x64.zip",
-      "sig": "5370b58317367460eff4ea81308a9f3c99d3fae3c4dc5673b413328a42adff1ce6a2250081bb33344c71cef4156011715f542e24e7bc99e40e6ac9a6686ae10c"
+      "url": "https://github.com/AnisAbdellatif/parabole/releases/download/v0.3.0-beta.2/Parabole-0.3.0-beta.2-windows-x64.zip",
+      "sig": "c905f170fc6f5f7de2617bf54a32edec516718ef4528c6ab2c975248210ddf010357d1a8dbb9c416d5118bd41fdde21b7e353c7da8ad793f53799ce49e6fea0f"
     },
     "linux-x86_64": {
-      "url": "https://github.com/AnisAbdellatif/parabole/releases/download/v0.3.0-beta.1/Parabole-0.3.0-beta.1-x86_64.AppImage",
-      "sig": "a5e07986432f69ba439874f7813976411c0c0a9c21cea65ca27446991386fc9c410525615ae72783edf98f260f92d88249291cef5bae60bbb621f92bb7e8f406"
+      "url": "https://github.com/AnisAbdellatif/parabole/releases/download/v0.3.0-beta.2/Parabole-0.3.0-beta.2-x86_64.AppImage",
+      "sig": "619c7791286e04265fd23a4b9e8902c929892ec4fb2dc205470be8764cc31d080ed79d6873529938ae748045617ce713521efe4441693fefa4b8a950ccf0e309"
     }
   }
 }
