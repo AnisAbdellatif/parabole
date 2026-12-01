@@ -22,6 +22,7 @@ Windows and Linux can't be built from the dev Mac (C dependencies such as aws-lc
 - **Byte-exact fixtures** (signed, hashed or compared by checksum): add `path -text` to `.gitattributes`. Windows checkouts convert LF to CRLF and the signature check fails.
 - **A change CI will not run** (only docs, `.md`, `.gitattributes`, `graphify-out` paths): `paths-ignore` skips CI for it. Test it with `gh workflow run ci.yml --ref <branch>`.
 - **Palette actions or other UI strings:** a longer title or new row changes `tests/fixtures/slint-snapshots/palette-*.png`; run `cargo test --workspace` (the snapshot test is part of it), keep titles short, or regenerate the golden on purpose.
+- **Changed a `.slint` file:** the golden for every screen it draws goes stale. macOS and Linux still pass inside the 0.3% tolerance, Windows renders text slightly differently and tips over. Regenerate: `UPDATE_SNAPSHOTS=1 cargo test -p parabole --test slint_snapshots`, `git checkout` the unrelated goldens it rewrites, commit the affected ones.
 - `/bin/sh` is dash on Linux runners: no arrays, `[[`, or `local` surprises in `#!/bin/sh` scripts.
 
 ## 3. Pushing and tagging rules
@@ -55,3 +56,4 @@ Add a row for every red CI or release run (and a checklist item if none would ha
 | 2026-11-30 | ci 46338921671 | windows test: signed fixture got CRLF line endings on checkout, signature mismatch | none: byte-exact fixtures need `-text` in `.gitattributes`; add a checklist line for new fixtures that are hashed or signed |
 | 2026-11-30 | (no run) | push touching only `.gitattributes`/docs skipped CI via paths-ignore | none: `ci.yml` now has `workflow_dispatch`; run `gh workflow run ci.yml --ref <branch>` to test such a change |
 | 2026-11-30 | release dry run 46372894081 (found by hand) | the new `.deb` lacked `Depends:` for libs linuxdeploy leaves out (libasound2, libharfbuzz0b, ...): installed but would not start on a clean system | the ldd-in-clean-container check, now in the checklist |
+| 2026-12-01 | ci 46741771548 | windows test: `player-live` snapshot 0.306% > 0.3% (golden stale after player-surface/overlay `.slint` changes; mac/linux passed within tolerance) | none: Windows text rendering can't run here; checklist item added to regenerate goldens after `.slint` changes |
