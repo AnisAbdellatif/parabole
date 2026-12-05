@@ -39,7 +39,8 @@ pub fn detect_paste(paste: &str) -> (String, bool, Option<(String, String, Strin
     }
 }
 
-fn default_name(url: &str) -> String {
+/// Host (or file name) used when the user leaves the source name empty.
+pub fn default_name(url: &str) -> String {
     url::Url::parse(url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_string))

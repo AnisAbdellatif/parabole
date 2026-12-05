@@ -101,8 +101,8 @@ fn done_ok(ev: &CoreEvent) -> bool {
 #[test]
 fn close_is_idempotent_and_later_calls_fail_closed() {
     let rig = open(false, false);
-    rig.core.close();
-    rig.core.close();
+    rig.core.shutdown();
+    rig.core.shutdown();
     assert_eq!(rig.core.profiles(), Err(CoreError::Closed));
     assert_eq!(rig.core.sources(), Err(CoreError::Closed));
     assert_eq!(rig.core.refresh_all(), Err(CoreError::Closed));
@@ -114,7 +114,7 @@ fn open_creates_the_database_and_default_profile() {
     let rig = open(false, false);
     assert!(rig.dir.path().join("data/iptv.db").exists());
     assert!(!rig.core.profiles().unwrap().is_empty());
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn unknown_ids_are_not_found() {
     assert_eq!(rig.core.select_profile(9999), Err(CoreError::NotFound));
     assert_eq!(rig.core.refresh(9999), Err(CoreError::NotFound));
     assert_eq!(rig.core.delete_source(9999), Err(CoreError::NotFound));
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn add_then_refresh_reports_started_and_done() {
         assert!(Instant::now() < end, "source not deleted");
         std::thread::sleep(Duration::from_millis(20));
     }
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn listener_may_call_back_into_the_core() {
     // a call made under the core lock would deadlock and miss this timeout
     let n = rig.reentered.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(n >= 1);
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn panicking_listener_does_not_stop_delivery() {
         matches!(e, CoreEvent::RefreshStarted { .. })
     });
     assert!(!rig.rec.panic_first.load(Ordering::SeqCst));
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -182,7 +182,7 @@ fn close_while_events_flow_does_not_hang() {
     let (tx, rx) = channel();
     let core = rig.core.clone();
     std::thread::spawn(move || {
-        core.close();
+        core.shutdown();
         let _ = tx.send(());
     });
     rx.recv_timeout(Duration::from_secs(5)).expect("close hung");
@@ -211,5 +211,5 @@ fn source_list_never_exposes_credentials() {
     ] {
         assert!(!shown.contains(secret), "leaked {secret}: {shown}");
     }
-    rig.core.close();
+    rig.core.shutdown();
 }

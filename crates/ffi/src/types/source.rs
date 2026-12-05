@@ -141,12 +141,6 @@ fn validate_file_path(raw: &str) -> Result<String, CoreError> {
 impl SourceDraft {
     /// Validates fields and converts to a core `Source` (without persisting `epg_url`).
     pub fn into_core(self, id: Option<i64>) -> Result<Source, CoreError> {
-        let name = self.name.trim().to_string();
-        if name.is_empty() {
-            return Err(CoreError::Invalid {
-                detail: "source name is required".into(),
-            });
-        }
         let url = match self.kind {
             SourceKindItem::Xtream | SourceKindItem::M3uUrl => {
                 validate_http(&self.url, "source URL")?
@@ -158,6 +152,10 @@ impl SourceDraft {
         {
             validate_http(epg, "EPG URL")?;
         }
+        let name = match self.name.trim() {
+            "" => parabole_core::sources::form::default_name(&url),
+            n => n.to_string(),
+        };
         let (username, password) = if self.kind == SourceKindItem::Xtream {
             let u = self.username.trim().to_string();
             (
@@ -226,7 +224,7 @@ mod tests {
 
     #[test]
     fn draft_validates_name_and_url() {
-        let bad_name = SourceDraft {
+        let blank_name = SourceDraft {
             name: "   ".into(),
             kind: SourceKindItem::M3uUrl,
             url: "https://example.com/list.m3u".into(),
@@ -234,10 +232,7 @@ mod tests {
             password: String::new(),
             epg_url: None,
         };
-        assert!(matches!(
-            bad_name.into_core(None),
-            Err(CoreError::Invalid { .. })
-        ));
+        assert_eq!(blank_name.into_core(None).unwrap().name, "example.com");
 
         let bad_scheme = SourceDraft {
             name: "Test".into(),
