@@ -34,6 +34,12 @@ class PlayerController(
     private val exoTracks = ExoTracks()
     private var trackItems = emptyList<uniffi.parabole_ffi.TrackItem>()
     private var lastError: String? = null
+    private val bufferingFlow = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val qualityFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private val speedFlow = kotlinx.coroutines.flow.MutableStateFlow(1f)
+    val buffering: kotlinx.coroutines.flow.StateFlow<Boolean> = bufferingFlow
+    val quality: kotlinx.coroutines.flow.StateFlow<String?> = qualityFlow
+    val speed: kotlinx.coroutines.flow.StateFlow<Float> = speedFlow
 
     private val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(preferSoftwareDecoders).apply {
         if (preferSoftwareDecoders) {
@@ -52,10 +58,14 @@ class PlayerController(
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 logState()
+                bufferingFlow.value = playbackState == Player.STATE_BUFFERING
                 driver.tickNow()
             }
 
-            override fun onVideoSizeChanged(videoSize: VideoSize) = logState()
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                qualityFlow.value = qualityLabel(videoSize.width, videoSize.height)
+                logState()
+            }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
                 trackItems = exoTracks.items(tracks)
@@ -82,6 +92,7 @@ class PlayerController(
 
     override fun open(request: PlayRequestItem) {
         lastError = null
+        qualityFlow.value = null
         if (debuggable) PLog.i("player open title=${request.title} live=${request.isLive}")
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
@@ -109,6 +120,13 @@ class PlayerController(
         player.playWhenReady = !player.playWhenReady
         driver.tickNow()
     }
+
+    fun setSpeed(value: Float) {
+        player.setPlaybackSpeed(value)
+        speedFlow.value = value
+    }
+
+    fun restart() = player.seekTo(0)
 
     fun seekBy(deltaMs: Long) {
         if (player.isCurrentMediaItemLive || player.duration == C.TIME_UNSET) return

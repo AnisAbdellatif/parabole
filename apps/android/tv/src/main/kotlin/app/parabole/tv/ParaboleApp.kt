@@ -52,7 +52,12 @@ class AppContainer(private val app: Application) {
     var player: PlayerController? by mutableStateOf(null)
         private set
 
+    /** Last stream asked for; lets the player's Retry start over after a failed open. */
+    var lastPlayId: Long? = null
+        private set
+
     fun play(streamId: Long) {
+        lastPlayId = streamId
         val controller = player ?: PlayerController(app, repo, scope, live::neighbor, DebugConfig.SOFTWARE_DECODERS).also { player = it; trackLastChannel(it) }
         controller.start(streamId)
     }

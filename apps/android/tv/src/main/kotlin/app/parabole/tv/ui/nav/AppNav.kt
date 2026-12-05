@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.parabole.shared.startDestination
 import app.parabole.tv.AppContainer
-import app.parabole.tv.ui.PlayerScreen
+import app.parabole.tv.ui.player.PlayerScreen
 import app.parabole.tv.ui.settings.AddSourceDialog
 import app.parabole.tv.ui.settings.WelcomeScreen
 import androidx.compose.runtime.remember

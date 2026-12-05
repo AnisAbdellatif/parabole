@@ -35,13 +35,14 @@ enum class PlayStatus { REQUESTING, ACTIVE, ENDED, FAILED }
 
 data class AutoNextState(val seconds: Int, val title: String)
 
+/** Playback clock; its own flow so the 1 s tick does not recompose anything that only reads [PlayerUiState]. */
+data class Progress(val positionS: Double = 0.0, val durationS: Double? = null)
+
 data class PlayerUiState(
     val status: PlayStatus = PlayStatus.REQUESTING,
     val title: String = "",
     val isLive: Boolean = false,
     val streamId: Long? = null,
-    val positionS: Double = 0.0,
-    val durationS: Double? = null,
     val tracks: List<TrackItem> = emptyList(),
     val autoNext: AutoNextState? = null,
     val zapDigits: String? = null,
@@ -64,6 +65,8 @@ class PlaybackDriver(
 ) {
     private val mutable = MutableStateFlow(PlayerUiState())
     val ui: StateFlow<PlayerUiState> = mutable.asStateFlow()
+    private val progressFlow = MutableStateFlow(Progress())
+    val progress: StateFlow<Progress> = progressFlow.asStateFlow()
     private val toastFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toasts: SharedFlow<String> = toastFlow.asSharedFlow()
     private val screenOn = MutableStateFlow(false)
@@ -98,7 +101,8 @@ class PlaybackDriver(
 
     private fun fail(detail: String) {
         // zapping to a bad channel keeps the current one playing
-        if (session != null) toastFlow.tryEmit(detail) else mutable.update { it.copy(status = PlayStatus.FAILED, error = detail) }
+        val text = friendlyError(detail)
+        if (session != null) toastFlow.tryEmit(text) else mutable.update { it.copy(status = PlayStatus.FAILED, error = text) }
     }
 
     private suspend fun attach(next: PlaySession) {
@@ -109,6 +113,7 @@ class PlaybackDriver(
         old?.let { repo.call { _ -> it.shutdown() } }
         val req = repo.call { next.request() }
         val id = request { repo.call { next.streamId() } }
+        progressFlow.value = Progress()
         mutable.update { PlayerUiState(status = PlayStatus.ACTIVE, title = req.title, isLive = req.isLive, streamId = id) }
         port.open(req)
         tickJob = scope.launch { while (isActive) { delay(tickMs); tick() } }
@@ -123,7 +128,8 @@ class PlaybackDriver(
         val s = session ?: return@withLock
         val report = port.report() ?: return@withLock
         val directives = request { repo.call { s.tick(report) } } ?: return@withLock
-        mutable.update { it.copy(positionS = report.positionS ?: it.positionS, durationS = report.durationS, tracks = report.probe?.tracks ?: it.tracks) }
+        progressFlow.update { Progress(report.positionS ?: it.positionS, report.durationS) }
+        mutable.update { it.copy(tracks = report.probe?.tracks ?: it.tracks) }
         directives.forEach { apply(it) }
     }
 
@@ -135,7 +141,7 @@ class PlaybackDriver(
             is Directive.Toast -> toastFlow.tryEmit(d.text)
             is Directive.KeepScreenOn -> screenOn.value = d.on
             is Directive.AutoNext -> startAutoNext(d.seconds.toInt(), d.title)
-            is Directive.GaveUp -> mutable.update { it.copy(gaveUp = d.detail) }
+            is Directive.GaveUp -> mutable.update { it.copy(gaveUp = friendlyError(d.detail)) }
             is Directive.Stop -> mutable.update { it.copy(status = PlayStatus.ENDED) }
         }
     }
@@ -233,7 +239,7 @@ class PlaybackDriver(
     private suspend fun <T> request(block: suspend () -> T): T? = try {
         block()
     } catch (e: CoreFailure) {
-        mutable.update { it.copy(error = e.text) }
+        mutable.update { it.copy(error = friendlyError(e.text)) }
         null
     }
 }

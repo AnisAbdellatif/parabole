@@ -56,7 +56,7 @@ class PlaybackDriverTest {
             val ui = d.ui.awaitFirst { it.status == PlayStatus.ACTIVE }
             assertEquals(false, ui.isLive)
             port.next = rep(PlayerState.Playing, 10.0, 100.0)
-            d.ui.awaitFirst { it.positionS == 10.0 && it.durationS == 100.0 }
+            d.progress.awaitFirst { it.positionS == 10.0 && it.durationS == 100.0 }
             port.next = rep(PlayerState.Ended, 100.0, 100.0)
             d.ui.awaitFirst { it.status == PlayStatus.ENDED }
             runBlocking { d.release() }

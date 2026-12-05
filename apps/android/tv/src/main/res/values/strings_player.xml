@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_loading">Starting playback</string>
+    <string name="player_buffering">Buffering</string>
+    <string name="player_failed_title">Cannot play this</string>
+    <string name="player_retry">Try again</string>
+    <string name="player_leave">Back</string>
+    <string name="player_audio">Audio</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_channels">Channels</string>
+    <string name="player_info">Info</string>
+    <string name="player_speed">Speed %1$s×</string>
+    <string name="player_restart">Start over</string>
+    <string name="player_track">Track %1$d</string>
+    <string name="player_selected">Selected</string>
+    <string name="player_next_title">Up next: %1$s</string>
+    <string name="player_next_hint">Starts in %1$d s · OK plays now · Back cancels</string>
+    <string name="player_zap_hint">Press OK to go now</string>
+    <string name="player_panel_title">Channels</string>
+    <string name="player_no_guide">No guide data</string>
+</resources>
