@@ -16,8 +16,11 @@ pub enum Effect {
     ToggleDock,
     OpenDialog(&'static str),
     SwitchProfile(usize),
+    #[cfg(feature = "self-update")]
     CheckUpdates,
+    #[cfg(feature = "self-update")]
     InstallUpdate,
+    #[cfg(feature = "self-update")]
     ToggleUpdateChannel,
 }
 
@@ -42,8 +45,11 @@ pub fn run_entry(entry: Entry, tab: MediaKind, in_other_view: bool) -> Vec<Effec
             Action::ToggleDock => Effect::ToggleDock,
             Action::OpenDialog(n) => Effect::OpenDialog(n),
             Action::SwitchProfile(i) => Effect::SwitchProfile(i),
+            #[cfg(feature = "self-update")]
             Action::CheckUpdates => Effect::CheckUpdates,
+            #[cfg(feature = "self-update")]
             Action::InstallUpdate => Effect::InstallUpdate,
+            #[cfg(feature = "self-update")]
             Action::ToggleUpdateChannel => Effect::ToggleUpdateChannel,
         }],
     }

@@ -19,5 +19,6 @@ pub mod sources;
 pub mod sports;
 pub mod text;
 pub mod trakt;
+#[cfg(feature = "self-update")]
 pub mod update;
 pub mod worker;

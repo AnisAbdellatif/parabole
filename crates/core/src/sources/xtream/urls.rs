@@ -3,10 +3,18 @@ use crate::model::{MediaKind, PlayInfo, Source};
 use anyhow::{Context, Result, anyhow, bail};
 use url::Url;
 
+// shortcut: compile-time default, not user-configurable; upgrade when the ffi exposes a per-platform setting.
+// AVPlayer cannot play raw MPEG-TS, so non-desktop builds ask for HLS.
+const DEFAULT_LIVE_EXT: &str = if cfg!(feature = "desktop") {
+    "ts"
+} else {
+    "m3u8"
+};
+
 pub fn resolve(source: &Source, info: &PlayInfo) -> Result<String> {
     match info.media {
         MediaKind::Live => {
-            let ext = source.output_format.as_deref().unwrap_or("ts");
+            let ext = source.output_format.as_deref().unwrap_or(DEFAULT_LIVE_EXT);
             build(source, "live", &info.key, ext)
         }
         MediaKind::Movie => {

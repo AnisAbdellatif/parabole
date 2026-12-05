@@ -196,7 +196,7 @@ fn series_info_array_and_empty() {
     assert!(series::parse_seasons(&fixture!("series_info_empty.json")).is_empty());
 }
 
-fn source(url: &str, user: &str, pass: &str) -> Source {
+pub(super) fn source(url: &str, user: &str, pass: &str) -> Source {
     Source {
         id: 1,
         name: "s".into(),
@@ -212,7 +212,7 @@ fn source(url: &str, user: &str, pass: &str) -> Source {
     }
 }
 
-fn info(media: MediaKind, ext: Option<&str>) -> PlayInfo {
+pub(super) fn info(media: MediaKind, ext: Option<&str>) -> PlayInfo {
     PlayInfo {
         source_id: 1,
         media,
@@ -228,7 +228,15 @@ fn info(media: MediaKind, ext: Option<&str>) -> PlayInfo {
 fn url_building() {
     let mut s = source("http://h.tv:8080", "us er", "p/a%ss@");
     let live = urls::resolve(&s, &info(MediaKind::Live, None)).unwrap();
-    assert_eq!(live, "http://h.tv:8080/live/us%20er/p%2Fa%25ss@/42.ts");
+    let ext = if cfg!(feature = "desktop") {
+        "ts"
+    } else {
+        "m3u8"
+    };
+    assert_eq!(
+        live,
+        format!("http://h.tv:8080/live/us%20er/p%2Fa%25ss@/42.{ext}")
+    );
     s.output_format = Some("m3u8".into());
     assert!(
         urls::resolve(&s, &info(MediaKind::Live, None))

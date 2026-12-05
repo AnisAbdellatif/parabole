@@ -12,6 +12,7 @@ mod send_check;
 pub mod state;
 pub mod text;
 pub mod toasts;
+#[cfg(feature = "self-update")]
 mod update;
 
 use crate::db::Db;
@@ -56,6 +57,7 @@ pub struct AppCore {
     /// The guide panel's open channel.
     pub guide: Option<OpenGuide>,
     /// A newer release found by the update check, waiting for the user to install it.
+    #[cfg(feature = "self-update")]
     pub update: Option<crate::update::Offer>,
 }
 
