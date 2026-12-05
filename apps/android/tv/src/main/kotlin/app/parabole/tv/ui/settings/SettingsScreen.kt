@@ -51,7 +51,7 @@ fun SettingsScreen(container: AppContainer) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             when (section) {
                 0 -> SourcesSection(container.sources, sectionList = first)
-                1 -> PlaybackSection(container.settings)
+                1 -> PlaybackSection(container.settings, container.engines.available, container.activeEngine)
                 else -> AboutSection()
             }
         }

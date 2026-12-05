@@ -16,12 +16,19 @@ import app.parabole.shared.HomeViewModel
 import app.parabole.shared.SearchViewModel
 import app.parabole.shared.LiveViewModel
 import app.parabole.shared.PLog
+import app.parabole.shared.EngineMemory
+import app.parabole.shared.EnginePolicy
 import app.parabole.shared.PlayerController
+import app.parabole.shared.PlayerEngineId
 import app.parabole.shared.SourcesViewModel
-import app.parabole.tv.debug.DebugConfig
+import app.parabole.tv.ui.player.engineLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -47,6 +54,12 @@ class AppContainer(private val app: Application) {
     val guide = GuideViewModel(repo, scope)
     val search = SearchViewModel(repo, scope)
     val settings = AppSettings(SharedPrefsSettings(app))
+    val engines = EngineFactory(app)
+    private val engineMemory = EngineMemory()
+    private val activeFlow = MutableStateFlow(EnginePolicy.start(settings.playerEngine.value, engines.available, null))
+
+    /** Engine of the current stream; before any playback, the one the next stream would start with. */
+    val activeEngine: StateFlow<PlayerEngineId> = activeFlow.asStateFlow()
     private var resumed = false
 
     /** Current root destination; null until the first sources load picks the start one. */
@@ -62,12 +75,26 @@ class AppContainer(private val app: Application) {
 
     fun play(streamId: Long) {
         lastPlayId = streamId
-        val controller = player ?: PlayerController(app, repo, scope, live::neighbor, DebugConfig.SOFTWARE_DECODERS).also { player = it; trackLastChannel(it) }
+        val controller = player ?: newController().also { player = it; trackLastChannel(it); trackEngine(it) }
         controller.start(streamId)
+    }
+
+    private fun newController() = PlayerController(repo, scope, engines, settings, engineMemory, live::neighbor) {
+        app.getString(R.string.engine_switched, app.getString(engineLabel(it)))
+    }
+
+    private fun trackEngine(controller: PlayerController) = scope.launch {
+        controller.engine.filterNotNull().collect { activeFlow.value = it.id }
     }
 
     private fun trackLastChannel(controller: PlayerController) = scope.launch {
         controller.driver.ui.map { it.streamId.takeIf { _ -> it.isLive } }.distinctUntilChanged().collect { id -> if (id != null) settings.lastChannel = id }
+    }
+
+    init {
+        scope.launch {
+            settings.playerEngine.collect { if (player == null) activeFlow.value = EnginePolicy.start(it, engines.available, null) }
+        }
     }
 
     /** Cold start with "resume last channel" on: tunes straight into the last live channel. */

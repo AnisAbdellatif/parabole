@@ -15,13 +15,13 @@ fun handleRemoteKey(code: Int, c: PlayerController, live: Boolean, open: (Overla
         else -> -1
     }
     return when {
-        digit >= 0 -> { d.zapDigit(digit); open(Overlay.INFO); true }
-        code == KeyEvent.KEYCODE_CHANNEL_UP -> { d.channelStep(1); open(Overlay.INFO); true }
-        code == KeyEvent.KEYCODE_CHANNEL_DOWN -> { d.channelStep(-1); open(Overlay.INFO); true }
+        digit >= 0 -> { c.markUserAction(); d.zapDigit(digit); open(Overlay.INFO); true }
+        code == KeyEvent.KEYCODE_CHANNEL_UP -> { c.markUserAction(); d.channelStep(1); open(Overlay.INFO); true }
+        code == KeyEvent.KEYCODE_CHANNEL_DOWN -> { c.markUserAction(); d.channelStep(-1); open(Overlay.INFO); true }
         code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || code == KeyEvent.KEYCODE_MEDIA_PLAY || code == KeyEvent.KEYCODE_MEDIA_PAUSE -> { c.togglePause(); open(Overlay.INFO); true }
         code == KeyEvent.KEYCODE_MENU -> { open(Overlay.QUICK); true }
-        code == KeyEvent.KEYCODE_DPAD_UP -> { if (live) d.channelStep(1); open(Overlay.INFO); true }
-        code == KeyEvent.KEYCODE_DPAD_DOWN -> { if (live) d.channelStep(-1); open(Overlay.INFO); true }
+        code == KeyEvent.KEYCODE_DPAD_UP -> { if (live) { c.markUserAction(); d.channelStep(1) }; open(Overlay.INFO); true }
+        code == KeyEvent.KEYCODE_DPAD_DOWN -> { if (live) { c.markUserAction(); d.channelStep(-1) }; open(Overlay.INFO); true }
         code == KeyEvent.KEYCODE_DPAD_LEFT -> { if (live) open(Overlay.PANEL) else { c.seekBy(-SEEK_MS); open(Overlay.INFO) }; true }
         code == KeyEvent.KEYCODE_DPAD_RIGHT -> { if (live) open(Overlay.QUICK) else { c.seekBy(SEEK_MS); open(Overlay.INFO) }; true }
         else -> false

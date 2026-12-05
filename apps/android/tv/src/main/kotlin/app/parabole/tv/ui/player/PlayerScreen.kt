@@ -35,8 +35,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.ui.PlayerView
 import app.parabole.shared.Overlay
 import app.parabole.shared.PlayStatus
 import app.parabole.shared.PlayerController
@@ -57,6 +55,7 @@ private val Fade = tween<Float>(200)
 fun PlayerScreen(container: AppContainer, controller: PlayerController) {
     val ui by controller.driver.ui.collectAsState()
     val keepOn by controller.driver.keepScreenOn.collectAsState()
+    val engine by controller.engine.collectAsState()
     var overlay by remember { mutableStateOf(Overlay.INFO) }
     var shownAt by remember { mutableLongStateOf(0L) }
     var okFired by remember { mutableStateOf(false) }
@@ -87,21 +86,19 @@ fun PlayerScreen(container: AppContainer, controller: PlayerController) {
             } else e.type == KeyEventType.KeyDown && handleRemoteKey(code, controller, ui.isLive, ::open)
         },
     ) {
-        AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { useController = false; player = controller.player } },
-            update = { it.keepScreenOn = keepOn },
-            modifier = Modifier.fillMaxSize(),
-        )
+        engine?.let { VideoHost(it, keepOn, Modifier.fillMaxSize()) }
         BufferingSpinner(controller, requesting = ui.status == PlayStatus.REQUESTING && failure == null)
         ui.zapDigits?.let { ZapBanner(it, ui.zapTitle, Modifier.align(Alignment.TopEnd).padding(Dimens.Safe)) }
         ui.autoNext?.let { AutoNextBanner(it.title, it.seconds, Modifier.align(Alignment.BottomEnd).padding(Dimens.Safe)) }
         ToastLayer(controller, Modifier.align(Alignment.TopCenter).padding(top = Dimens.SafeV))
         Overlays(container, controller, overlay, ::open) { overlay = it }
         failure?.let {
+            val retry = { if (ui.gaveUp != null) controller.driver.retry() else container.lastPlayId?.let(container::play); Unit }
             PlayerError(
                 it,
-                onRetry = { if (ui.gaveUp != null) controller.driver.retry() else container.lastPlayId?.let(container::play) },
+                onRetry = retry,
                 onLeave = container::closePlayer,
+                onTryAnother = if (controller.availableEngines.size > 1) ({ controller.switchEngine(reopen = false); retry() }) else null,
             )
         }
     }
@@ -135,6 +132,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Overlays(container: AppC
     val ui by controller.driver.ui.collectAsState()
     val live by container.live.state.collectAsState()
     val speed by controller.speed.collectAsState()
+    val engine by controller.engine.collectAsState()
     val item = live.channels.firstOrNull { it.id == ui.streamId }
     val number = live.channels.indexOfFirst { it.id == ui.streamId }.takeIf { it >= 0 }?.plus(1)
     val bottom = Modifier.align(Alignment.BottomCenter)
@@ -154,6 +152,8 @@ private fun androidx.compose.foundation.layout.BoxScope.Overlays(container: AppC
                 favorite = item?.favorite == true, speed = speed,
                 open = set, toggleFavorite = { ui.streamId?.let(container.live::toggleFavorite) },
                 cycleSpeed = { controller.setSpeed(nextSpeed(speed)) }, restart = controller::restart,
+                playerName = engine?.takeIf { controller.availableEngines.size > 1 }?.let { stringResource(engineLabel(it.id)) },
+                switchPlayer = { controller.switchEngine() },
             ),
         )
     }

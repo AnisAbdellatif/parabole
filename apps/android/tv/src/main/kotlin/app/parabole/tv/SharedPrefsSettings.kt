@@ -9,4 +9,6 @@ class SharedPrefsSettings(context: Context) : SettingsStore {
     override fun putBoolean(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
     override fun getLong(key: String, default: Long) = prefs.getLong(key, default)
     override fun putLong(key: String, value: Long) = prefs.edit().putLong(key, value).apply()
+    override fun getString(key: String): String? = prefs.getString(key, null)
+    override fun putString(key: String, value: String) = prefs.edit().putString(key, value).apply()
 }

@@ -64,7 +64,7 @@ fun BufferingSpinner(controller: PlayerController, requesting: Boolean, modifier
 /** Plain-language failure with the two ways out; Retry takes focus. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun PlayerError(reason: String, onRetry: () -> Unit, onLeave: () -> Unit, modifier: Modifier = Modifier) {
+fun PlayerError(reason: String, onRetry: () -> Unit, onLeave: () -> Unit, modifier: Modifier = Modifier, onTryAnother: (() -> Unit)? = null) {
     val retry = remember { FocusRequester() }
     LaunchedEffect(Unit) { retry.tryRequest() }
     Box(modifier.fillMaxSize().background(Palette.Scrim), contentAlignment = Alignment.Center) {
@@ -74,6 +74,7 @@ fun PlayerError(reason: String, onRetry: () -> Unit, onLeave: () -> Unit, modifi
             Text(reason, style = MaterialTheme.typography.bodyLarge, color = secondaryColor(), textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Gap), modifier = Modifier.padding(top = 10.dp)) {
                 PButton(stringResource(R.string.player_retry), onRetry, Modifier.focusRequester(retry), icon = R.drawable.ic_refresh, primary = true)
+                onTryAnother?.let { PButton(stringResource(R.string.player_try_another), it, icon = R.drawable.ic_settings) }
                 PButton(stringResource(R.string.player_leave), onLeave)
             }
         }

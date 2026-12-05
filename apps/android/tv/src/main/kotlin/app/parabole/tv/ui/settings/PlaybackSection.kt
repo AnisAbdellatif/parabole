@@ -17,6 +17,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import app.parabole.shared.AppSettings
+import app.parabole.shared.PlayerEngineId
+import kotlinx.coroutines.flow.StateFlow
 import app.parabole.tv.R
 import app.parabole.tv.ui.components.FocusSurface
 import app.parabole.tv.ui.components.secondaryColor
@@ -24,7 +26,7 @@ import app.parabole.tv.ui.theme.Dimens
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun PlaybackSection(settings: AppSettings) {
+fun PlaybackSection(settings: AppSettings, engines: Set<PlayerEngineId>, activeEngine: StateFlow<PlayerEngineId>) {
     val resume by settings.resumeLast.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.Gap)) {
         Text(stringResource(R.string.set_playback), style = MaterialTheme.typography.headlineSmall)
@@ -37,5 +39,6 @@ fun PlaybackSection(settings: AppSettings) {
                 Switch(checked = resume, onCheckedChange = null)
             }
         }
+        EngineSection(settings, engines, activeEngine)
     }
 }

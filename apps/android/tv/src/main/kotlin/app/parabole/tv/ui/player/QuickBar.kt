@@ -42,6 +42,8 @@ class QuickActions(
     val toggleFavorite: () -> Unit,
     val cycleSpeed: () -> Unit,
     val restart: () -> Unit,
+    val playerName: String? = null,
+    val switchPlayer: () -> Unit = {},
 )
 
 /** Row of actions above the bottom edge. Live: audio, subtitles, favourite, channels, info. VOD adds speed and start over. */
@@ -64,6 +66,7 @@ fun QuickBar(a: QuickActions, modifier: Modifier = Modifier) {
                 PButton(stringResource(R.string.player_speed, "%.2f".format(a.speed).trimEnd('0').trimEnd('.')), a.cycleSpeed, icon = R.drawable.ic_speed)
                 PButton(stringResource(R.string.player_restart), a.restart, icon = R.drawable.ic_history)
             }
+            a.playerName?.let { PButton(stringResource(R.string.player_engine, it), a.switchPlayer, icon = R.drawable.ic_settings) }
             PButton(stringResource(R.string.player_info), { a.open(Overlay.INFO) }, icon = R.drawable.ic_info)
         }
     }

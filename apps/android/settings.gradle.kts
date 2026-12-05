@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Parabole"
-include(":bridge", ":shared", ":tv")
+include(":bridge", ":shared", ":player-exo", ":player-mpv", ":player-vlc", ":tv")

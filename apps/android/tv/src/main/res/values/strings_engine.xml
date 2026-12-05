@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_engine">Player engine</string>
+    <string name="engine_active">Currently active: %1$s</string>
+    <string name="engine_auto">Auto (recommended)</string>
+    <string name="engine_exo">ExoPlayer</string>
+    <string name="engine_ffmpeg">ExoPlayer + FFmpeg audio</string>
+    <string name="engine_mpv">mpv</string>
+    <string name="engine_vlc">VLC</string>
+    <string name="engine_auto_body">Starts with ExoPlayer for fast channel changes and switches to mpv or VLC for a stream it cannot play.</string>
+    <string name="engine_exo_body">Android\'s own player. Smallest, fastest zapping. Needs the device to decode the audio format.</string>
+    <string name="engine_ffmpeg_body">ExoPlayer plus software decoders for AC3, E-AC3, DTS and TrueHD audio. Adds about 1.5 MB. GPL-licensed build of FFmpeg is not used: LGPL only.</string>
+    <string name="engine_mpv_body">Plays almost any format and handles broken streams well. Adds about 8 MB. GPL-3 licensed.</string>
+    <string name="engine_vlc_body">Very tolerant of odd streams. Adds about 20 MB. LGPL-2.1 licensed.</string>
+    <string name="player_engine">Player: %1$s</string>
+    <string name="player_try_another">Try another player</string>
+    <string name="engine_switched">Switched to %1$s</string>
+</resources>

@@ -10,6 +10,14 @@
                 <action android:name="app.parabole.tv.DEBUG_ADD_SOURCE" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".debug.DebugEngineReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.parabole.tv.DEBUG_SET_ENGINE" />
+                <action android:name="app.parabole.tv.DEBUG_FORCE_EXO_FAIL" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
