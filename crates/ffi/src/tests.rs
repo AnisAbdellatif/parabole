@@ -22,7 +22,7 @@ fn fetch_text_rejects_non_http() {
 
 struct Counter(Mutex<mpsc::Sender<String>>);
 
-impl EventListener for Counter {
+impl StubListener for Counter {
     fn on_event(&self, text: String) {
         let _ = self.0.lock().expect("lock").send(text);
     }

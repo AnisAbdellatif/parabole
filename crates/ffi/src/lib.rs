@@ -1,14 +1,21 @@
 //! `parabole-ffi`: UniFFI bindings crate for Parabole native TV apps.
 
 mod config;
+mod core;
 mod error;
+mod events;
+mod pump;
+mod sources;
 mod types;
 
-use error::{CoreError, scrub};
+use error::scrub;
 use std::sync::Arc;
 use std::time::Duration;
 
 pub use config::{CoreConfig, Platform};
+pub use core::ParaboleCore;
+pub use error::CoreError;
+pub use events::CoreEvent;
 pub use types::*;
 
 uniffi::setup_scaffolding!();
@@ -87,12 +94,17 @@ pub fn db_roundtrip(path: String) -> Result<String, CoreError> {
 
 #[uniffi::export(with_foreign)]
 pub trait EventListener: Send + Sync {
+    fn on_event(&self, event: CoreEvent);
+}
+
+#[uniffi::export(with_foreign)]
+pub trait StubListener: Send + Sync {
     fn on_event(&self, text: String);
 }
 
 /// Spawns a thread that calls `on_event` `count` times; panics are caught, not propagated.
 #[uniffi::export]
-pub fn emit_from_thread(listener: Arc<dyn EventListener>, count: u32) {
+pub fn emit_from_thread(listener: Arc<dyn StubListener>, count: u32) {
     std::thread::spawn(move || {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             for i in 0..count {
