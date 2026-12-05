@@ -1,0 +1,73 @@
+package app.parabole.tv
+
+import android.app.Application
+import android.content.pm.ApplicationInfo
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.parabole.bridge.CoreHost
+import app.parabole.shared.CoreFailure
+import app.parabole.shared.CoreRepository
+import app.parabole.shared.LiveViewModel
+import app.parabole.shared.PLog
+import app.parabole.shared.PlayerController
+import app.parabole.shared.SourcesViewModel
+import app.parabole.tv.debug.DebugConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+class ParaboleApp : Application() {
+    val container: AppContainer by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) PLog.sink = { Log.i("PARABOLE", it) }
+    }
+}
+
+/** Process-wide state: survives activity recreation. */
+class AppContainer(private val app: Application) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val host = CoreHost(app)
+    val repo = CoreRepository({ host.core() }, host.events)
+    val sources = SourcesViewModel(repo, scope)
+    val live = LiveViewModel(repo, scope)
+
+    /** Non-null while the player screen is up. */
+    var player: PlayerController? by mutableStateOf(null)
+        private set
+
+    fun play(streamId: Long) {
+        val controller = player ?: PlayerController(app, repo, scope, live::neighbor, DebugConfig.DECODER_FALLBACK).also { player = it }
+        controller.start(streamId)
+    }
+
+    fun closePlayer() {
+        val controller = player ?: return
+        player = null
+        scope.launch { controller.release() }
+    }
+
+    fun onBackground() = quietly { it.onBackground() }
+    fun onForeground() = quietly { it.onForeground() }
+
+    private fun quietly(block: (uniffi.parabole_ffi.ParaboleCore) -> Unit) {
+        scope.launch {
+            try {
+                repo.call(block)
+            } catch (_: CoreFailure) {
+            }
+        }
+    }
+
+    /** Sessions first (final position save), then the core. Blocks the caller briefly. */
+    suspend fun shutdown() {
+        player?.let { withTimeoutOrNull(2_000) { it.release() } }
+        player = null
+        host.close()
+    }
+}

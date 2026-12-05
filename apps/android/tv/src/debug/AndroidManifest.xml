@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Debug only: lets the emulator smoke test add a playlist without typing. -->
+        <receiver
+            android:name=".debug.DebugAddSourceReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.parabole.tv.DEBUG_ADD_SOURCE" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>
