@@ -18,6 +18,8 @@ class PlayerUiLogicTest {
         assertEquals("Cannot reach the stream. Check the connection.", friendlyError("ERROR_CODE_IO_NETWORK_CONNECTION_FAILED"))
         assertEquals("This device cannot play this video format.", friendlyError("ERROR_CODE_DECODING_FAILED"))
         assertEquals("Playback failed.", friendlyError(null))
+        assertEquals("Playback failed.", friendlyError("ERROR_CODE_FOO_BAR"))
+        assertEquals("The stream stopped and could not be reopened", friendlyError("The stream stopped and could not be reopened"))
         assertEquals("The provider's server had a problem. Try again shortly.", friendlyError("status 503"))
     }
 

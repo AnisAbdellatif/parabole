@@ -2,9 +2,12 @@ package app.parabole.shared
 
 private val urlPattern = Regex("""[a-zA-Z][a-zA-Z0-9+.-]*://\S+""")
 
+private val codeLike = Regex("""[A-Z]{3,}_[A-Z_]+|exception|\b\d{3}\b|\.[a-z]+\(""")
+
 /** Plain-language reason for a playback failure; never contains a URL or the raw provider text. */
 fun friendlyError(detail: String?): String {
-    val d = detail.orEmpty().replace(urlPattern, "").lowercase()
+    val clean = detail.orEmpty().replace(urlPattern, "").trim()
+    val d = clean.lowercase()
     return when {
         "401" in d || "403" in d || "forbidden" in d || "unauthor" in d || "denied" in d -> "The provider refused access. Check the source's account."
         "404" in d || "not found" in d || "410" in d -> "This channel is not available right now."
@@ -12,6 +15,7 @@ fun friendlyError(detail: String?): String {
         "network" in d || "connect" in d || "unknown host" in d || "unresolved" in d || "io_" in d || "offline" in d -> "Cannot reach the stream. Check the connection."
         "decod" in d || "codec" in d || "format" in d || "unsupported" in d || "container" in d -> "This device cannot play this video format."
         "5" == d.trim().take(1) && d.trim().length == 3 || "502" in d || "503" in d || "500" in d -> "The provider's server had a problem. Try again shortly."
+        clean.length in 8..140 && ' ' in clean && !codeLike.containsMatchIn(clean) -> clean
         else -> "Playback failed."
     }
 }

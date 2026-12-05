@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_sources">Sources</string>
+    <string name="set_playback">Playback</string>
+    <string name="set_about">About</string>
+    <string name="src_add">Add source</string>
+    <string name="src_refresh">Refresh</string>
+    <string name="src_remove">Remove</string>
+    <string name="src_refreshing">Refreshing</string>
+    <string name="src_ok">Ready</string>
+    <string name="src_failed">Needs attention</string>
+    <string name="src_never">Not refreshed yet</string>
+    <string name="src_remove_title">Remove %1$s?</string>
+    <string name="src_remove_body">Its channels, favorites and history are deleted from this device.</string>
+    <string name="src_empty">No sources yet</string>
+    <string name="play_resume_title">Resume last channel on start</string>
+    <string name="play_resume_body">Open the app straight into the channel you watched last.</string>
+    <string name="about_version">App version %1$s</string>
+    <string name="about_core">Core %1$s</string>
+    <string name="about_body">Parabole plays the playlists you add. It has no channels of its own.</string>
+</resources>
