@@ -19,6 +19,7 @@ data class SourcesUiState(
     val loaded: Boolean = false,
     val pasteStatus: String? = null,
     val pasteKind: SourceKindItem? = null,
+    val pasteUser: String? = null,
     val adding: Boolean = false,
     val error: String? = null,
 )
@@ -66,12 +67,12 @@ class SourcesViewModel(private val repo: CoreRepository, private val scope: Coro
     fun onPaste(text: String) {
         pasteJob?.cancel()
         if (text.isBlank()) {
-            mutable.update { it.copy(pasteStatus = null, pasteKind = null) }
+            mutable.update { it.copy(pasteStatus = null, pasteKind = null, pasteUser = null) }
             return
         }
         pasteJob = scope.launch {
             val guess = repo.detect(text)
-            mutable.update { it.copy(pasteStatus = guess.status, pasteKind = guess.kind) }
+            mutable.update { it.copy(pasteStatus = guess.status, pasteKind = guess.kind, pasteUser = guess.username.ifBlank { null }) }
         }
     }
 
@@ -87,7 +88,7 @@ class SourcesViewModel(private val repo: CoreRepository, private val scope: Coro
             val draft = SourceDraft(name.trim().ifEmpty { defaultName(guess.url) }, kind, guess.url, guess.username, guess.password, null)
             try {
                 repo.addSource(draft)
-                mutable.update { it.copy(adding = false, pasteStatus = null, pasteKind = null) }
+                mutable.update { it.copy(adding = false, pasteStatus = null, pasteKind = null, pasteUser = null) }
             } catch (e: CoreFailure) {
                 mutable.update { it.copy(adding = false, error = e.text) }
             }

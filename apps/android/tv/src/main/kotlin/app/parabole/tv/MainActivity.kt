@@ -6,8 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import app.parabole.tv.ui.AppNav
-import app.parabole.tv.ui.ParaboleTheme
+import app.parabole.tv.ui.nav.AppNav
+import app.parabole.tv.ui.theme.ParaboleTheme
 import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {

@@ -39,6 +39,7 @@ data class PlayerUiState(
     val status: PlayStatus = PlayStatus.REQUESTING,
     val title: String = "",
     val isLive: Boolean = false,
+    val streamId: Long? = null,
     val positionS: Double = 0.0,
     val durationS: Double? = null,
     val tracks: List<TrackItem> = emptyList(),
@@ -107,7 +108,8 @@ class PlaybackDriver(
         autoNextJob?.cancel()
         old?.let { repo.call { _ -> it.shutdown() } }
         val req = repo.call { next.request() }
-        mutable.update { PlayerUiState(status = PlayStatus.ACTIVE, title = req.title, isLive = req.isLive) }
+        val id = request { repo.call { next.streamId() } }
+        mutable.update { PlayerUiState(status = PlayStatus.ACTIVE, title = req.title, isLive = req.isLive, streamId = id) }
         port.open(req)
         tickJob = scope.launch { while (isActive) { delay(tickMs); tick() } }
     }

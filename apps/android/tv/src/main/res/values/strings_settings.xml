@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_title">Add a playlist</string>
+    <string name="add_paste_hint">Paste an M3U link or an Xtream login link</string>
+    <string name="add_name_hint">Name (optional)</string>
+    <string name="add_button">Add</string>
+    <string name="add_adding">Adding…</string>
+    <string name="add_empty">Paste a link first</string>
+    <string name="add_unknown">That does not look like an M3U or Xtream link</string>
+    <string name="add_supported">Supported: M3U links and Xtream get.php links</string>
+    <string name="kind_xtream">Xtream account</string>
+    <string name="kind_m3u_url">M3U playlist link</string>
+    <string name="kind_m3u_file">M3U file</string>
+    <string name="paste_user">user %1$s</string>
+</resources>

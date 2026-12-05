@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.parabole.bridge.CoreHost
+import app.parabole.shared.AppSettings
 import app.parabole.shared.CoreFailure
 import app.parabole.shared.CoreRepository
 import app.parabole.shared.LiveViewModel
@@ -17,6 +18,8 @@ import app.parabole.tv.debug.DebugConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -36,14 +39,28 @@ class AppContainer(private val app: Application) {
     val repo = CoreRepository({ host.core() }, host.events)
     val sources = SourcesViewModel(repo, scope)
     val live = LiveViewModel(repo, scope)
+    val settings = AppSettings(SharedPrefsSettings(app))
+    private var resumed = false
 
     /** Non-null while the player screen is up. */
     var player: PlayerController? by mutableStateOf(null)
         private set
 
     fun play(streamId: Long) {
-        val controller = player ?: PlayerController(app, repo, scope, live::neighbor, DebugConfig.SOFTWARE_DECODERS).also { player = it }
+        val controller = player ?: PlayerController(app, repo, scope, live::neighbor, DebugConfig.SOFTWARE_DECODERS).also { player = it; trackLastChannel(it) }
         controller.start(streamId)
+    }
+
+    private fun trackLastChannel(controller: PlayerController) = scope.launch {
+        controller.driver.ui.map { it.streamId.takeIf { _ -> it.isLive } }.distinctUntilChanged().collect { id -> if (id != null) settings.lastChannel = id }
+    }
+
+    /** Cold start with "resume last channel" on: tunes straight into the last live channel. */
+    fun resumeLastChannelOnce() {
+        if (resumed) return
+        resumed = true
+        val last = settings.lastChannel ?: return
+        if (settings.resumeLast.value && player == null) play(last)
     }
 
     fun closePlayer() {
