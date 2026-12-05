@@ -57,7 +57,7 @@ fun ShelfCard(item: StreamItem, onClick: () -> Unit, onFocus: (StreamItem) -> Un
             item.progress?.let { ThinProgress(it, Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 8.dp)) }
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(item.name, style = MaterialTheme.typography.titleSmall, color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
             Text(subtitleOf(item), style = MaterialTheme.typography.bodySmall, color = Palette.Muted, maxLines = 1)
         }
     }
