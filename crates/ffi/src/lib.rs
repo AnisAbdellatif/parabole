@@ -7,10 +7,13 @@ mod epg;
 mod error;
 mod events;
 mod info;
+mod playback;
 mod pump;
 mod search;
+mod session;
 mod sources;
 mod types;
+mod zap;
 
 use error::scrub;
 use std::sync::Arc;
@@ -20,6 +23,7 @@ pub use config::{CoreConfig, Platform};
 pub use core::ParaboleCore;
 pub use error::CoreError;
 pub use events::CoreEvent;
+pub use session::PlaySession;
 pub use types::*;
 
 uniffi::setup_scaffolding!();

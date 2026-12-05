@@ -1,8 +1,10 @@
 //! Events the shells receive, mapped from worker events and the UI effects `reduce` returns.
 use crate::error::scrub;
+use crate::session::PlaySession;
 use crate::types::{EpisodeItem, InfoItem, MediaKind, SeasonItem, StreamItem};
 use parabole_core::app::events::UiEffect;
 use parabole_core::worker::Event;
+use std::sync::Arc;
 
 /// A `None` error means success.
 #[derive(uniffi::Enum, Debug, Clone, PartialEq)]
@@ -50,8 +52,13 @@ pub enum CoreEvent {
     Error {
         detail: String,
     },
-    PlayEmbedded {
-        title: String,
+    /// A stream resolved and is ready: the shell opens `session.request()` in its player and drives it with `tick`.
+    PlayReady {
+        session: Arc<PlaySession>,
+    },
+    /// The worker could not start playback (an external player failed to launch).
+    PlayFailed {
+        detail: String,
     },
 }
 
@@ -135,7 +142,8 @@ pub fn map_data_event(ev: &Event) -> Option<CoreEvent> {
             key: key.clone(),
             info: meta.as_ref().map(InfoItem::from_meta),
         }),
-        Event::Error(e) | Event::PlayFailed(e) => Some(CoreEvent::Error { detail: scrub(e) }),
+        Event::Error(e) => Some(CoreEvent::Error { detail: scrub(e) }),
+        Event::PlayFailed(e) => Some(CoreEvent::PlayFailed { detail: scrub(e) }),
         _ => None,
     }
 }
