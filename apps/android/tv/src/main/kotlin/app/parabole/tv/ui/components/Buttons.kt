@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,7 @@ fun PButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = if (enabled) modifier else modifier.focusProperties { canFocus = false },
         enabled = enabled,
         shape = ButtonDefaults.shape(RoundedCornerShape(if (large) 16.dp else 12.dp)),
         scale = ButtonDefaults.scale(focusedScale = Dimens.FocusScale),

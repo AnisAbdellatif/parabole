@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import uniffi.parabole_ffi.CategoryItem
+import uniffi.parabole_ffi.GuidePage
 import uniffi.parabole_ffi.CoreEvent
 import uniffi.parabole_ffi.CoreException
 import uniffi.parabole_ffi.MediaKind
@@ -66,6 +67,7 @@ class CoreRepository(
         val titles = core.nowNext(ids).associateBy { it.stream }
         ids.associateWith { id -> slotFrom(titles[id], core.schedule(id, now - 6 * 3600, now + 12 * 3600), now) }
     }
+    suspend fun guidePage(source: Long, category: String, page: Long, laterHours: Long): GuidePage = call { it.guidePage(source, category, page, laterHours) }
     suspend fun setFavorite(streamId: Long, on: Boolean) = call { it.setFavorite(streamId, on) }
     suspend fun nowNext(ids: List<Long>): List<NowNextItem> = call { it.nowNext(ids) }
 

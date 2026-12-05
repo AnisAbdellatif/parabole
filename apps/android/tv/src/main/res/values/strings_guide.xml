@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_title">Guide</string>
+    <string name="guide_earlier">Earlier</string>
+    <string name="guide_later">Later</string>
+    <string name="guide_no_guide">No guide data</string>
+    <string name="guide_empty_title">Nothing to show</string>
+    <string name="guide_empty_body">Add a source with a TV guide to see the timeline.</string>
+    <string name="guide_hint">OK plays the channel</string>
+    <string name="search_title">Search</string>
+    <string name="search_hint">Search channels</string>
+    <string name="search_prompt_title">Find a channel</string>
+    <string name="search_prompt_body">Type at least two letters. Results appear as you type.</string>
+    <string name="search_none_title">No matches</string>
+    <string name="search_none_body">Try fewer or different letters.</string>
+    <string name="search_searching">Searching</string>
+</resources>

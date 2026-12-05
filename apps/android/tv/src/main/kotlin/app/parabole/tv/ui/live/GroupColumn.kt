@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
@@ -57,10 +59,11 @@ fun GroupColumn(groups: List<GroupEntry>, selectedKey: String?, onSelect: (Strin
         onSelect(key)
     }
     var hasFocus by remember { mutableStateOf(false) }
+    val selectedFocus = remember { FocusRequester() }
     val width by animateDpAsState(if (hasFocus) 236.dp else 68.dp, tween(180), label = "groups")
     LazyColumn(
         modifier.width(width).background(if (hasFocus) Palette.Background else Color.Transparent, RoundedCornerShape(Dimens.CardRadius))
-            .onFocusChanged { hasFocus = it.hasFocus }.focusRestorer(),
+            .onFocusChanged { entering -> if (entering.hasFocus && !hasFocus) runCatching { selectedFocus.requestFocus() }; hasFocus = entering.hasFocus }.focusRestorer(),
         contentPadding = PaddingValues(vertical = 6.dp, horizontal = 6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -68,7 +71,7 @@ fun GroupColumn(groups: List<GroupEntry>, selectedKey: String?, onSelect: (Strin
             FocusSurface(
                 onClick = { onSelect(g.key) },
                 selected = g.key == selectedKey,
-                modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) focusedKey = g.key }
+                modifier = Modifier.fillMaxWidth().then(if (g.key == selectedKey) Modifier.focusRequester(selectedFocus) else Modifier).onFocusChanged { if (it.isFocused) focusedKey = g.key }
                     .semantics { contentDescription = "${g.name}, ${g.count}" },
             ) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

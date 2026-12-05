@@ -11,7 +11,9 @@ import app.parabole.shared.AppSettings
 import app.parabole.shared.CoreFailure
 import app.parabole.shared.CoreRepository
 import app.parabole.shared.Destination
+import app.parabole.shared.GuideViewModel
 import app.parabole.shared.HomeViewModel
+import app.parabole.shared.SearchViewModel
 import app.parabole.shared.LiveViewModel
 import app.parabole.shared.PLog
 import app.parabole.shared.PlayerController
@@ -42,6 +44,8 @@ class AppContainer(private val app: Application) {
     val sources = SourcesViewModel(repo, scope)
     val live = LiveViewModel(repo, scope)
     val home = HomeViewModel(repo, scope)
+    val guide = GuideViewModel(repo, scope)
+    val search = SearchViewModel(repo, scope)
     val settings = AppSettings(SharedPrefsSettings(app))
     private var resumed = false
 

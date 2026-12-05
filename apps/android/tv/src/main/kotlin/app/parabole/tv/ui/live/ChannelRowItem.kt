@@ -68,7 +68,7 @@ fun ChannelRowItem(
             ChannelLogo(item.name, item.logoUrl, width = if (compact) 64.dp else 72.dp, height = if (compact) 44.dp else 50.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 NowLine(slot, compact)
                 if (!compact) ProgressLine(slot, nowS)
             }

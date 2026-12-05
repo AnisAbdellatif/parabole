@@ -18,6 +18,8 @@ import uniffi.parabole_ffi.StreamPage
 
 const val FAVORITES_KEY = "\u0000favorites"
 const val RECENT_KEY = "\u0000recent"
+
+fun isPseudoCategory(key: String) = key == FAVORITES_KEY || key == RECENT_KEY
 const val PAGE_SIZE = 100L
 
 data class LiveUiState(

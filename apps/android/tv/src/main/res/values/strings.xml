@@ -17,6 +17,4 @@
     <string name="delete">Delete</string>
     <string name="error_title">Something went wrong</string>
     <string name="loading">Loading…</string>
-    <string name="coming_title">Coming soon</string>
-    <string name="coming_body">This part of the app is not ready yet.</string>
 </resources>

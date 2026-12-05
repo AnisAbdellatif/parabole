@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +62,8 @@ fun MainScaffold(container: AppContainer, destination: Destination, onDestinatio
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val open = drawer.currentValue == DrawerValue.Open
+    val requesters = remember { Destination.entries.map { FocusRequester() } }
+    LaunchedEffect(open) { if (open) runCatching { requesters[destination.ordinal].requestFocus() } }
     BackHandler(enabled = open) { scope.launch { drawer.setValue(DrawerValue.Closed) } }
     BackHandler(enabled = !open && backTarget(destination) != null) { backTarget(destination)?.let(onDestination) }
 
@@ -74,6 +80,7 @@ fun MainScaffold(container: AppContainer, destination: Destination, onDestinatio
                 Destination.entries.forEach { d ->
                     NavigationDrawerItem(
                         selected = d == destination,
+                        modifier = Modifier.focusRequester(requesters[d.ordinal]),
                         onClick = {
                             onDestination(d)
                             scope.launch { drawer.setValue(DrawerValue.Closed) }
