@@ -7,12 +7,12 @@ uniffi::setup_scaffolding!();
 
 #[derive(uniffi::Error, thiserror::Error, Debug)]
 pub enum StubError {
-    #[error("invalid input: {message}")]
-    Invalid { message: String },
-    #[error("network error: {message}")]
-    Network { message: String },
-    #[error("storage error: {message}")]
-    Storage { message: String },
+    #[error("invalid input: {detail}")]
+    Invalid { detail: String },
+    #[error("network error: {detail}")]
+    Network { detail: String },
+    #[error("storage error: {detail}")]
+    Storage { detail: String },
 }
 
 #[uniffi::export]
@@ -28,7 +28,7 @@ fn http_client() -> Result<reqwest::blocking::Client, StubError> {
     let tls = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| StubError::Network {
-            message: e.to_string(),
+            detail: e.to_string(),
         })?
         .with_root_certificates(roots)
         .with_no_client_auth();
@@ -37,7 +37,7 @@ fn http_client() -> Result<reqwest::blocking::Client, StubError> {
         .tls_backend_preconfigured(tls)
         .build()
         .map_err(|_| StubError::Network {
-            message: "client build failed".into(),
+            detail: "client build failed".into(),
         })
 }
 
@@ -45,11 +45,11 @@ fn http_client() -> Result<reqwest::blocking::Client, StubError> {
 #[uniffi::export]
 pub fn fetch_text(url: String) -> Result<String, StubError> {
     let parsed = reqwest::Url::parse(&url).map_err(|_| StubError::Invalid {
-        message: "not a valid URL".into(),
+        detail: "not a valid URL".into(),
     })?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(StubError::Invalid {
-            message: "only http/https allowed".into(),
+            detail: "only http/https allowed".into(),
         });
     }
     // Error text never carries the URL: Xtream credentials live in it.
@@ -59,7 +59,7 @@ pub fn fetch_text(url: String) -> Result<String, StubError> {
         .and_then(|r| r.error_for_status())
         .and_then(|r| r.bytes())
         .map_err(|e| StubError::Network {
-            message: e.without_url().to_string(),
+            detail: e.without_url().to_string(),
         })?;
     let head = &body[..body.len().min(200)];
     Ok(String::from_utf8_lossy(head).into_owned())
@@ -67,7 +67,7 @@ pub fn fetch_text(url: String) -> Result<String, StubError> {
 
 fn storage(e: rusqlite::Error) -> StubError {
     StubError::Storage {
-        message: e.to_string(),
+        detail: e.to_string(),
     }
 }
 
