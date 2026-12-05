@@ -8,6 +8,7 @@ mod groups;
 mod import_scale;
 mod new_categories;
 mod overlay;
+mod paging;
 mod profiles;
 mod progress;
 mod quality;
