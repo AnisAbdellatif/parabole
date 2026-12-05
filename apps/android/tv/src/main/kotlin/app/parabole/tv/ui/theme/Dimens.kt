@@ -8,7 +8,7 @@ object Dimens {
     val SafeH = 48.dp
     val SafeV = 27.dp
     val Safe = PaddingValues(horizontal = SafeH, vertical = SafeV)
-    val RailWidth = 72.dp
+    val RailWidth = 80.dp
     val DrawerWidth = 260.dp
     val CardRadius = 14.dp
     val RowRadius = 12.dp

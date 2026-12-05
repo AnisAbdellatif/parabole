@@ -55,7 +55,7 @@ fun HomeScreen(container: AppContainer, onOpenLive: () -> Unit) {
     var focused by remember { mutableStateOf<StreamItem?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(shelves.size) { first.tryRequest() }
-    Column(Modifier.fillMaxSize().padding(start = Dimens.SafeH - Dimens.RailWidth.coerceAtMost(Dimens.SafeH), end = Dimens.SafeH, top = Dimens.SafeV)) {
+    Column(Modifier.fillMaxSize().padding(start = 28.dp, end = Dimens.SafeH, top = Dimens.SafeV)) {
         Hero(focused)
         LazyColumn(Modifier.fillMaxSize().focusRestorer(), state = rememberLazyListState(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(shelves, key = { it.first }) { (title, rows) ->
