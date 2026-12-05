@@ -4,3 +4,4 @@ build/
 */build/
 bridge/src/main/jniLibs/
 .kotlin/
+.local/
