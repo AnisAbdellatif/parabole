@@ -1,4 +1,4 @@
-name: ParaboleSpike
+name: ParaboleTV
 options:
   bundleIdPrefix: app.parabole
   deploymentTarget:
@@ -7,28 +7,21 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
+packages:
+  ParaboleKit:
+    path: ParaboleKit
 targets:
-  ParaboleSpike:
+  ParaboleTV:
     type: application
     platform: tvOS
     sources:
-      - ParaboleSpike
-      - Generated/parabole_ffi.swift
+      - ParaboleTV
     dependencies:
-      - framework: ParaboleFFI.xcframework
-        embed: false
+      - package: ParaboleKit
     info:
-      path: ParaboleSpike/Info.plist
-      properties:
-        UILaunchScreen: {}
-        # Spike only: lets AVPlayer fetch the local http.server clips.
-        NSAppTransportSecurity:
-          NSExceptionDomains:
-            127.0.0.1:
-              NSExceptionAllowsInsecureHTTPLoads: true
+      path: ParaboleTV/Info.plist
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.parabole.spike
+        PRODUCT_BUNDLE_IDENTIFIER: app.parabole.tv
         GENERATE_INFOPLIST_FILE: NO
         ARCHS: arm64 # Rust libs are arm64-only
-        OTHER_LDFLAGS: ["-lresolv", "-framework", "SystemConfiguration", "-framework", "Security", "-framework", "CoreFoundation"]

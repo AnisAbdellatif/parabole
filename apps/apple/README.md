@@ -1,11 +1,29 @@
-# Parabole tvOS spike (throwaway)
+# Parabole Apple TV (`ParaboleTV` + `ParaboleKit`)
 
-Proves Swift -> UniFFI Rust stub on the tvOS simulator and what AVPlayer can play.
+Native tvOS shell built on top of the Rust `parabole-ffi` UniFFI bridge.
 
-1. `scripts/build-apple.sh && scripts/gen-bindings.sh && scripts/make-xcframework.sh` (needs rustup nightly + rust-src).
-2. `cd apps/apple && xcodegen generate` (xcframework, `Generated/` and `.xcodeproj` are gitignored).
-3. `xcodebuild -project ParaboleSpike.xcodeproj -scheme ParaboleSpike -destination 'generic/platform=tvOS Simulator' -derivedDataPath /tmp/spike/dd build`
-4. Headless sim: `simctl create/boot/install`, then `simctl launch <udid> app.parabole.spike -url <stream>`.
-5. Results: `os.Logger` subsystem `app.parabole.spike` and `Documents/spike-results.txt` in the app data container.
-6. Raw TS/MKV test: ffmpeg a clip into /tmp/spike, `python3 -m http.server 8099 --bind 127.0.0.1` there, pass `-url http://127.0.0.1:8099/test.ts` (ATS exception for 127.0.0.1 is in project.yml).
-7. Findings: AVPlayer plays HLS but fails raw TS and MKV (AVFoundationErrorDomain -11850 / OSStatus -12939).
+## Prerequisites
+
+- Xcode 27+ (Swift 6) with the tvOS simulator runtime installed
+- `xcodegen` (`brew install xcodegen`)
+- Rust stable (`aarch64-apple-darwin`, `aarch64-apple-ios`, `aarch64-apple-ios-sim`) + nightly (`rust-src` component for `aarch64-apple-tvos` / `aarch64-apple-tvos-sim`)
+
+## Build & Test
+
+Build the Rust static libraries (macOS host + iOS + tvOS), generate Swift bindings into `ParaboleKit/Sources/ParaboleFFIBindings/`, assemble `ParaboleFFI.xcframework`, generate `ParaboleTV.xcodeproj`, and build for the tvOS Simulator in one command:
+
+```bash
+scripts/build-apple.sh && scripts/gen-bindings.sh && scripts/make-xcframework.sh && (cd apps/apple && xcodegen && xcodebuild -project ParaboleTV.xcodeproj -scheme ParaboleTV -destination 'generic/platform=tvOS Simulator' -derivedDataPath /tmp/apple-shell/dd build)
+```
+
+Run `ParaboleKit` unit tests on the macOS host slice (no simulator required):
+
+```bash
+cd apps/apple/ParaboleKit && swift test
+```
+
+## Notes
+
+- Generated bindings (`ParaboleKit/Sources/ParaboleFFIBindings/`), `ParaboleFFI.xcframework/`, `.build/`, and `ParaboleTV.xcodeproj` are gitignored build outputs.
+- `AVPlayerEngine` plays HLS streams; raw MPEG-TS and MKV streams fail with `-11850`/`-12939` and surface `"This stream format needs the MPV engine (not available yet)"` until MPVKit is integrated.
+- `Info.plist` enables `NSAllowsArbitraryLoads` because IPTV panels are predominantly plain HTTP (to be revisited for App Store review).
