@@ -10,6 +10,8 @@ import app.parabole.bridge.CoreHost
 import app.parabole.shared.AppSettings
 import app.parabole.shared.CoreFailure
 import app.parabole.shared.CoreRepository
+import app.parabole.shared.Destination
+import app.parabole.shared.HomeViewModel
 import app.parabole.shared.LiveViewModel
 import app.parabole.shared.PLog
 import app.parabole.shared.PlayerController
@@ -39,8 +41,12 @@ class AppContainer(private val app: Application) {
     val repo = CoreRepository({ host.core() }, host.events)
     val sources = SourcesViewModel(repo, scope)
     val live = LiveViewModel(repo, scope)
+    val home = HomeViewModel(repo, scope)
     val settings = AppSettings(SharedPrefsSettings(app))
     private var resumed = false
+
+    /** Current root destination; null until the first sources load picks the start one. */
+    var destination: Destination? by mutableStateOf(null)
 
     /** Non-null while the player screen is up. */
     var player: PlayerController? by mutableStateOf(null)

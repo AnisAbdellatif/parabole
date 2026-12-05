@@ -38,7 +38,7 @@ fun ChannelLogo(name: String, url: String?, modifier: Modifier = Modifier, width
     val px = with(density) { Size(width.roundToPx(), height.roundToPx()) }
     val tint = Tints[(name.hashCode() and 0x7fffffff) % Tints.size]
     Box(
-        modifier.size(width, height).background(if (loaded) Color(0xFF10161C) else tint, RoundedCornerShape(radius)).clearAndSetSemantics { },
+        modifier.size(width, height).background(if (loaded) Color(0xFF2A3743) else tint, RoundedCornerShape(radius)).clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) Text(initialsOf(name), fontSize = (height.value * 0.38f).sp, color = Color.White)

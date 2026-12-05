@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_continue">Continue watching</string>
+    <string name="home_recent">Recently watched channels</string>
+    <string name="home_favorites">Favorites</string>
+    <string name="home_empty_title">Nothing here yet</string>
+    <string name="home_empty_body">Channels you watch and favorites show up here.</string>
+    <string name="home_empty_action">Open Live TV</string>
+    <string name="home_live_now">Live now</string>
+    <string name="home_watched">%1$d%% watched</string>
+    <string name="home_play_desc">Play %1$s</string>
+</resources>

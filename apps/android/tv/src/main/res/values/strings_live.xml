@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_favorites">Favorites</string>
+    <string name="group_recent">Recently watched</string>
+    <string name="groups_title">Groups</string>
+    <plurals name="live_channels">
+        <item quantity="one">%d channel</item>
+        <item quantity="other">%d channels</item>
+    </plurals>
+    <string name="live_no_source_title">No playlist yet</string>
+    <string name="live_no_source_body">Add a playlist in Sources &amp; Settings.</string>
+    <string name="live_empty_title">No channels here</string>
+    <string name="live_empty_favorites">Press Menu or hold OK on a channel to add it to Favorites.</string>
+    <string name="live_empty_recent">Channels you watch will appear here.</string>
+    <string name="live_empty_group">This group has no channels.</string>
+    <string name="live_now">Now</string>
+    <string name="live_next">Next</string>
+    <string name="live_next_at">Next · %1$s</string>
+    <string name="live_no_guide">No guide data</string>
+    <string name="live_number">No. %1$d</string>
+    <string name="live_badge">LIVE</string>
+    <string name="live_hint">Hold OK or press Menu for options</string>
+    <string name="live_jump">Go to channel %1$s</string>
+    <string name="live_favorite_desc">Favorite</string>
+    <string name="menu_play">Play</string>
+    <string name="menu_add_favorite">Add to Favorites</string>
+    <string name="menu_remove_favorite">Remove from Favorites</string>
+</resources>

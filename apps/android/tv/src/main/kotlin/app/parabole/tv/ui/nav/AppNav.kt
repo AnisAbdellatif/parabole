@@ -5,9 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import app.parabole.shared.Destination
 import app.parabole.shared.startDestination
 import app.parabole.tv.AppContainer
 import app.parabole.tv.ui.PlayerScreen
@@ -31,11 +29,15 @@ fun AppNav(container: AppContainer) {
         if (adding) AddSourceDialog(container.sources, onDismiss = { adding = false })
         return
     }
-    var destination by rememberSaveable { mutableStateOf(startDestination(true, container.settings.lastChannel)) }
+    val destination = container.destination
+    if (destination == null) {
+        LaunchedEffect(Unit) { container.destination = startDestination(true, container.settings.lastChannel) }
+        return
+    }
     LaunchedEffect(Unit) {
         // cold start only: the container remembers it already resumed
         container.resumeLastChannelOnce()
     }
-    MainScaffold(container, destination, onDestination = { destination = it })
+    MainScaffold(container, destination, onDestination = { container.destination = it })
 }
 

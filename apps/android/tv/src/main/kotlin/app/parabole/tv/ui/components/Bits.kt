@@ -37,3 +37,7 @@ fun Chip(text: String, modifier: Modifier = Modifier, container: Color = Palette
         maxLines = 1,
     )
 }
+
+/** Secondary text colour that stays readable on both the dark rows and the light focused fill. */
+@Composable
+fun secondaryColor(): Color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.74f)

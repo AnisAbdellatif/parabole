@@ -2,6 +2,8 @@ package app.parabole.shared
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,30 +13,51 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import uniffi.parabole_ffi.CategoryItem
 import uniffi.parabole_ffi.CoreEvent
-import uniffi.parabole_ffi.NowNextItem
 import uniffi.parabole_ffi.StreamItem
 import uniffi.parabole_ffi.StreamPage
 
-const val FAVORITES_KEY = "\u0001favorites"
+const val FAVORITES_KEY = "\u0000favorites"
+const val RECENT_KEY = "\u0000recent"
 const val PAGE_SIZE = 100L
 
 data class LiveUiState(
     val sourceId: Long? = null,
     val categories: List<CategoryItem> = emptyList(),
+    val favoritesCount: Long = 0,
+    val recentCount: Long = 0,
     val selectedKey: String? = null,
     val channels: List<StreamItem> = emptyList(),
     val total: Long = 0,
     val loading: Boolean = false,
     val loaded: Boolean = false,
-    val nowNext: Map<Long, NowNextItem> = emptyMap(),
+    val epg: Map<Long, EpgSlot> = emptyMap(),
     val error: String? = null,
 )
 
-/** Live channels of the first source: categories on the left, channels paged 100 at a time. */
-class LiveViewModel(private val repo: CoreRepository, private val scope: CoroutineScope) {
+/** One row of the group column; Favorites and Recently watched come first. */
+data class GroupEntry(val key: String, val name: String, val count: Long)
+
+fun buildGroups(cats: List<CategoryItem>, favorites: Long, recent: Long, favoritesName: String, recentName: String): List<GroupEntry> =
+    listOf(GroupEntry(FAVORITES_KEY, favoritesName, favorites), GroupEntry(RECENT_KEY, recentName, recent)) +
+        cats.map { GroupEntry(it.key, it.name, it.count) }
+
+/** Live channels of the first source: groups, channels paged 100 at a time, now/next for what is visible. */
+class LiveViewModel(
+    private val repo: CoreRepository,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val debounceMs: Long = 200,
+) {
     private val mutable = MutableStateFlow(LiveUiState())
     val state: StateFlow<LiveUiState> = mutable.asStateFlow()
     private val lock = Mutex()
+    private val epgCache = EpgCache(clock)
+    private var visible: List<Long> = emptyList()
+    private var visibleJob: Job? = null
+
+    /** Last channel the user focused or played: lets screens restore position after the player closes. */
+    @Volatile
+    var lastFocusedId: Long? = null
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { repo.events.collect { onEvent(it) } }
@@ -44,7 +67,11 @@ class LiveViewModel(private val repo: CoreRepository, private val scope: Corouti
     private suspend fun onEvent(event: CoreEvent) {
         when (event) {
             is CoreEvent.SourcesChanged, is CoreEvent.RefreshDone -> reload()
-            is CoreEvent.EpgChanged -> refreshNowNext(state.value.channels.map { it.id }, force = true)
+            is CoreEvent.EpgChanged -> {
+                epgCache.clear()
+                mutable.update { it.copy(epg = emptyMap()) }
+                fetchEpg(visible)
+            }
             else -> Unit
         }
     }
@@ -57,22 +84,32 @@ class LiveViewModel(private val repo: CoreRepository, private val scope: Corouti
     fun loadMore() {
         val s = state.value
         if (s.loading || !s.loaded || s.channels.size >= s.total) return
-        scope.launch {
-            lock.withLock {
-                val cur = state.value
-                val key = cur.selectedKey ?: return@withLock
-                if (cur.channels.size >= cur.total) return@withLock
-                mutable.update { it.copy(loading = true) }
-                try {
-                    val page = fetch(cur.sourceId, key, cur.channels.size.toLong(), PAGE_SIZE)
-                    mutable.update { st ->
-                        val known = st.channels.mapTo(HashSet()) { it.id }
-                        st.copy(channels = st.channels + page.rows.filter { it.id !in known }, total = page.total, loading = false)
-                    }
-                } catch (e: CoreFailure) {
-                    mutable.update { it.copy(loading = false, error = e.text) }
-                }
+        scope.launch { lock.withLock { loadNextPage() } }
+    }
+
+    /** Loads pages until [index] exists (type-ahead jumps); false when the list is shorter. */
+    suspend fun ensureLoaded(index: Int): Boolean = lock.withLock {
+        while (state.value.channels.size <= index && state.value.channels.size < state.value.total) {
+            if (!loadNextPage()) break
+        }
+        index in state.value.channels.indices
+    }
+
+    private suspend fun loadNextPage(): Boolean {
+        val cur = state.value
+        val key = cur.selectedKey ?: return false
+        if (cur.channels.size >= cur.total) return false
+        mutable.update { it.copy(loading = true) }
+        return try {
+            val page = fetch(cur.sourceId, key, cur.channels.size.toLong(), PAGE_SIZE)
+            mutable.update { st ->
+                val known = st.channels.mapTo(HashSet()) { it.id }
+                st.copy(channels = st.channels + page.rows.filter { it.id !in known }, total = page.total, loading = false)
             }
+            page.rows.isNotEmpty()
+        } catch (e: CoreFailure) {
+            mutable.update { it.copy(loading = false, error = e.text) }
+            false
         }
     }
 
@@ -86,6 +123,7 @@ class LiveViewModel(private val repo: CoreRepository, private val scope: Corouti
                 try {
                     repo.setFavorite(streamId, on)
                     val st = state.value
+                    mutable.update { it.copy(favoritesCount = repo.favorites(0, 1).total) }
                     st.selectedKey?.let { loadFirst(it, keep = st.channels.size) }
                 } catch (e: CoreFailure) {
                     mutable.update { st ->
@@ -96,11 +134,14 @@ class LiveViewModel(private val repo: CoreRepository, private val scope: Corouti
         }
     }
 
-    /** Fetches now/next for ids the list shows; the page rows carry a snapshot, this keeps it fresh. */
+    /** The rows on screen: now/next is fetched for the ones not known yet, after a short pause in scrolling. */
     fun onVisible(ids: List<Long>) {
-        val known = state.value.nowNext
-        val missing = ids.filter { it !in known }
-        if (missing.isNotEmpty()) scope.launch { refreshNowNext(missing, force = false) }
+        visible = ids
+        visibleJob?.cancel()
+        visibleJob = scope.launch {
+            delay(debounceMs)
+            fetchEpg(ids)
+        }
     }
 
     /** The loaded channel `delta` rows from [current], wrapping inside the loaded range. */
@@ -113,14 +154,17 @@ class LiveViewModel(private val repo: CoreRepository, private val scope: Corouti
 
     fun dismissError() = mutable.update { it.copy(error = null) }
 
-    private suspend fun refreshNowNext(ids: List<Long>, force: Boolean) {
-        if (ids.isEmpty()) return
+    fun reloadNow() {
+        scope.launch { reload() }
+    }
+
+    private suspend fun fetchEpg(ids: List<Long>) {
+        val need = epgCache.missing(ids.distinct().take(60))
+        if (need.isEmpty()) return
         try {
-            val items = ids.chunked(200).flatMap { repo.nowNext(it) }
-            mutable.update { st ->
-                val base = if (force) emptyMap() else st.nowNext
-                st.copy(nowNext = base + items.associateBy { it.stream })
-            }
+            val got = repo.epgSlots(need, clock())
+            epgCache.put(got)
+            mutable.update { it.copy(epg = epgCache.snapshot()) }
         } catch (e: CoreFailure) {
             mutable.update { it.copy(error = e.text) }
         }
@@ -134,9 +178,12 @@ class LiveViewModel(private val repo: CoreRepository, private val scope: Corouti
                 return@withLock
             }
             val cats = repo.categories(source)
+            val favs = repo.favorites(0, 1).total
+            val recent = repo.recent(100).size.toLong()
             val keep = state.value
-            val key = keep.selectedKey?.takeIf { k -> k == FAVORITES_KEY || cats.any { it.key == k } } ?: cats.firstOrNull()?.key
-            mutable.update { it.copy(sourceId = source, categories = cats, selectedKey = key) }
+            val special = keep.selectedKey?.takeIf { it == FAVORITES_KEY || it == RECENT_KEY }
+            val key = special ?: keep.selectedKey?.takeIf { k -> cats.any { it.key == k } } ?: cats.firstOrNull()?.key
+            mutable.update { it.copy(sourceId = source, categories = cats, favoritesCount = favs, recentCount = recent, selectedKey = key) }
             if (key == null) mutable.update { it.copy(channels = emptyList(), total = 0, loaded = true) } else loadFirst(key, keep.channels.size)
         } catch (e: CoreFailure) {
             mutable.update { it.copy(error = e.text, loaded = true) }
@@ -148,13 +195,16 @@ class LiveViewModel(private val repo: CoreRepository, private val scope: Corouti
         mutable.update { it.copy(selectedKey = key, loading = true, error = null, channels = if (it.selectedKey == key) it.channels else emptyList()) }
         try {
             val page = fetch(state.value.sourceId, key, 0, limit)
-            mutable.update { it.copy(channels = page.rows, total = page.total, loading = false, loaded = true, nowNext = emptyMap()) }
+            mutable.update { it.copy(channels = page.rows, total = page.total, loading = false, loaded = true) }
             PLog.i("live channels=${page.rows.size} total=${page.total}")
         } catch (e: CoreFailure) {
             mutable.update { it.copy(loading = false, loaded = true, error = e.text) }
         }
     }
 
-    private suspend fun fetch(source: Long?, key: String, offset: Long, limit: Long): StreamPage =
-        if (key == FAVORITES_KEY) repo.favorites(offset, limit) else repo.streams(source ?: 0, key, offset, limit)
+    private suspend fun fetch(source: Long?, key: String, offset: Long, limit: Long): StreamPage = when (key) {
+        FAVORITES_KEY -> repo.favorites(offset, limit)
+        RECENT_KEY -> repo.recent(500).let { StreamPage(it.drop(offset.toInt()).take(limit.toInt()), it.size.toLong(), offset) }
+        else -> repo.streams(source ?: 0, key, offset, limit)
+    }
 }

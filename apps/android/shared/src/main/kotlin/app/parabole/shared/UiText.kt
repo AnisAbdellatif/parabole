@@ -22,3 +22,11 @@ fun durationText(seconds: Double): String {
     val s = seconds.toLong().coerceAtLeast(0)
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
+
+/** Local wall-clock "HH:mm" for epoch seconds, DST-aware. */
+fun clockLocal(epochS: Long, tz: java.util.TimeZone = java.util.TimeZone.getDefault()): String =
+    clockText(epochS, tz.getOffset(epochS * 1000) / 1000)
+
+/** "14:00 – 15:00" or null when either end is missing. */
+fun timeRange(start: Long?, end: Long?, tz: java.util.TimeZone = java.util.TimeZone.getDefault()): String? =
+    if (start == null || end == null) null else "${clockLocal(start, tz)} – ${clockLocal(end, tz)}"

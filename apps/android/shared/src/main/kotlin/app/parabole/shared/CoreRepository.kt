@@ -13,6 +13,7 @@ import uniffi.parabole_ffi.ParaboleCore
 import uniffi.parabole_ffi.PasteGuess
 import uniffi.parabole_ffi.SourceDraft
 import uniffi.parabole_ffi.SourceItem
+import uniffi.parabole_ffi.StreamItem
 import uniffi.parabole_ffi.StreamPage
 import uniffi.parabole_ffi.detectPaste
 
@@ -57,6 +58,14 @@ class CoreRepository(
             it.streams(source, MediaKind.LIVE, category, offset, limit)
         }
     suspend fun favorites(offset: Long, limit: Long): StreamPage = call { it.favorites(MediaKind.LIVE, offset, limit) }
+    suspend fun recent(limit: Long): List<StreamItem> = call { it.recent(MediaKind.LIVE, limit) }
+    suspend fun continueWatching(limit: Long): List<StreamItem> = call { it.continueWatching(limit) }
+    suspend fun search(query: String, seq: Long) = call { it.search(query, seq.toULong()) }
+    /** Titles from `nowNext` joined with the schedule around now for each id: one core round trip. */
+    suspend fun epgSlots(ids: List<Long>, now: Long): Map<Long, EpgSlot> = call { core ->
+        val titles = core.nowNext(ids).associateBy { it.stream }
+        ids.associateWith { id -> slotFrom(titles[id], core.schedule(id, now - 6 * 3600, now + 12 * 3600), now) }
+    }
     suspend fun setFavorite(streamId: Long, on: Boolean) = call { it.setFavorite(streamId, on) }
     suspend fun nowNext(ids: List<Long>): List<NowNextItem> = call { it.nowNext(ids) }
 
