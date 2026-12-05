@@ -66,7 +66,6 @@ impl PlayerState {
     }
 }
 
-#[cfg(any(feature = "embedded-mpv", test))]
 pub fn parse_tracks(json: &str) -> Vec<TrackInfo> {
     serde_json::from_str(json).unwrap_or_default()
 }

@@ -2,7 +2,7 @@ use super::core::MpvCore;
 use crate::player::Stats;
 use libmpv2::{GetData, Mpv};
 
-fn get<T: GetData>(mpv: &Mpv, name: &str) -> Option<T> {
+pub(super) fn get<T: GetData>(mpv: &Mpv, name: &str) -> Option<T> {
     mpv.get_property(name).ok()
 }
 

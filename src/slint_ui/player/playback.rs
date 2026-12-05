@@ -8,6 +8,7 @@ use parabole_core::playback::lifecycle::{self, Opened};
 use parabole_core::playback::session::{ALTERNATE_GRACE, NextChoice};
 use parabole_core::playback::tick::{self, TickAction, TickInput};
 use parabole_core::playback::{quality, scrobble, track_memory};
+use parabole_core::player::embed;
 use parabole_core::worker::{EmbedPlay, player_settings};
 use slint::ComponentHandle;
 use std::collections::VecDeque;
@@ -138,7 +139,7 @@ pub fn tick(a: &mut SlintApp) {
     while let Some(action) = queue.pop_front() {
         match action {
             TickAction::RecordFailure => quality::on_give_up(writer, s),
-            TickAction::Quality => quality::on_tick(writer, core, s),
+            TickAction::Quality => quality::on_tick(writer, &embed::probe(core), s),
             TickAction::Reopen => {
                 if core.play(&player.settings, &s.req).is_err() {
                     queue.extend(tick::reopen_failed(s, Instant::now()));
@@ -150,7 +151,10 @@ pub fn tick(a: &mut SlintApp) {
             TickAction::KeepAwake => s.keep_awake(core.state().paused),
             TickAction::Scrobble => scrobble::tick(worker, s, core.state().paused),
             TickAction::TrackMemory => {
-                track_memory::tick(db, writer, core, s);
+                let (_, choice) = track_memory::tick(db, writer, &embed::probe(core), s);
+                if let Some(choice) = choice {
+                    embed::apply_choice(core, &choice);
+                }
             }
             TickAction::SwitchAlternate(id) => tail = Some(Tail::Switch(id)),
             TickAction::StopEmbedded => tail = Some(Tail::Stop),

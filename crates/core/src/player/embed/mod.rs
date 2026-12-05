@@ -4,9 +4,11 @@
 mod commands;
 mod core;
 mod events;
+mod probe;
 mod stats;
 
 pub use self::core::MpvCore;
+pub use self::probe::{apply_choice, probe};
 
 /// Options set once at init; headers and low-latency options are per file (see `commands`).
 const INIT_OPTIONS: [(&str, &str); 7] = [

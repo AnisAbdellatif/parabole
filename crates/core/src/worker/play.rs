@@ -1,7 +1,7 @@
 use super::{EmbedPlay, Event, SeriesCtx, Track, Worker, episode_key, player_settings};
 use crate::db::Db;
 use crate::model::{Episode, Headers, MediaKind, PlayInfo, PlayRequest, ProfileId, SourceId};
-use crate::player::PlayerKind;
+use crate::player::{IN_APP_PLAYER, PlayerKind};
 use crate::sources;
 use anyhow::Result;
 
@@ -100,7 +100,7 @@ impl Worker {
         let mut kind = kind
             .cloned()
             .unwrap_or_else(|| settings.kind_for(req.media));
-        if kind == PlayerKind::Embedded && !cfg!(feature = "embedded-mpv") {
+        if kind == PlayerKind::Embedded && !IN_APP_PLAYER {
             kind = PlayerKind::Mpv;
         }
         let req = self.with_resume(req.clone(), track.as_ref());

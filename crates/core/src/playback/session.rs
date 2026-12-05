@@ -1,6 +1,5 @@
 use super::autonext::AutoNext;
 use super::scrobble::Scrobble;
-#[cfg(feature = "embedded-mpv")]
 use super::track_memory::TrackMemory;
 use crate::model::{MediaKind, PlayRequest};
 use crate::player::retry;
@@ -49,7 +48,6 @@ pub struct Session {
     pub known: Option<(f64, f64)>,
     pub series: Option<SeriesCtx>,
     pub autonext: Option<AutoNext>,
-    #[cfg(feature = "embedded-mpv")]
     pub memory: TrackMemory,
     pub opened_at: Instant,
     /// Time to the first decoded position; measured once per session.
@@ -77,7 +75,6 @@ impl Session {
             known: None,
             series: play.series,
             autonext: None,
-            #[cfg(feature = "embedded-mpv")]
             memory: TrackMemory::default(),
             opened_at: Instant::now(),
             startup_ms: None,

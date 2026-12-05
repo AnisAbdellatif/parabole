@@ -17,7 +17,7 @@ mod validate;
 
 pub use locate::find_binary;
 pub use settings::PlayerSettings;
-pub use state::{Notice, PlayerState, TrackInfo, TrackKind};
+pub use state::{Notice, PlayerState, TrackInfo, TrackKind, parse_tracks};
 pub use stats::Stats;
 
 use crate::model::PlayRequest;
@@ -29,18 +29,21 @@ use std::process::Child;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlayerKind {
-    /// In-app libmpv player; needs the `embedded-mpv` cargo feature.
+    /// The in-app player; needs `IN_APP_PLAYER`.
     Embedded,
     Mpv,
     Vlc,
     Custom,
 }
 
+/// The app plays video itself: embedded libmpv on desktop, the native shell on mobile.
+pub const IN_APP_PLAYER: bool = cfg!(any(feature = "embedded-mpv", not(feature = "desktop")));
+
 impl PlayerKind {
     /// Kinds offered in the settings UI.
     pub fn selectable() -> Vec<PlayerKind> {
         let mut kinds = vec![PlayerKind::Mpv, PlayerKind::Vlc, PlayerKind::Custom];
-        if cfg!(feature = "embedded-mpv") {
+        if IN_APP_PLAYER {
             kinds.insert(0, PlayerKind::Embedded);
         }
         kinds
@@ -265,5 +268,12 @@ mod tests {
         p.start(&PlayerKind::Vlc, Path::new("sleep"), &sleep_args(), None)
             .unwrap();
         assert!(!p.reuse_mpv(&PlayerSettings::default(), &req));
+    }
+
+    #[test]
+    #[cfg(all(feature = "desktop", feature = "embedded-mpv"))]
+    fn desktop_default_has_the_in_app_player() {
+        const { assert!(IN_APP_PLAYER) };
+        assert_eq!(PlayerKind::selectable()[0], PlayerKind::Embedded);
     }
 }
