@@ -153,7 +153,7 @@ impl PlaySession {
     }
 
     /// Saves the final position and stops the scrobble; idempotent, also done on drop.
-    pub fn close(&self) {
+    pub fn shutdown(&self) {
         self.run_close();
     }
 }

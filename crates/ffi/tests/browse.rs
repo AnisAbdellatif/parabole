@@ -165,7 +165,7 @@ fn categories_and_streams_pagination_and_limit_clamping() {
     assert_eq!(clamped.total, 505);
 
     assert_no_secrets(&format!("{cats:?}{p0:?}{p2:?}{clamped:?}"));
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn favorites_toggle_and_unknown_stream_not_found() {
         Err(CoreError::NotFound)
     );
     assert_no_secrets(&format!("{beta:?}{favs:?}"));
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -246,7 +246,7 @@ fn search_delivers_tagged_events_for_matching_and_empty_queries() {
         }
     );
     assert_no_secrets(&format!("{e11:?}{e12:?}{e13:?}"));
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -285,7 +285,7 @@ fn guide_page_now_next_and_schedule_work_without_epg() {
     assert!(rig.core.continue_watching(10).unwrap().is_empty());
 
     assert_no_secrets(&format!("{page:?}{nn:?}{sched:?}"));
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -357,5 +357,5 @@ fn load_info_without_provider_details_completes_without_hanging_or_leaking() {
         CoreEvent::SeriesLoaded { error: Some(_), .. }
     ));
     assert_no_secrets(&format!("{series_ev:?}"));
-    rig.core.close();
+    rig.core.shutdown();
 }

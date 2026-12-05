@@ -78,7 +78,7 @@ impl ParaboleCore {
     }
 
     /// Stops the pump, flushes the writer and stops the worker; later calls return `Closed`. Idempotent.
-    pub fn close(&self) {
+    pub fn shutdown(&self) {
         self.stop.store(true, Ordering::Release);
         let _ = self.wake_tx.try_send(());
         let pump = lock_recover(&self.pump).take();
@@ -123,6 +123,6 @@ impl ParaboleCore {
 
 impl Drop for ParaboleCore {
     fn drop(&mut self) {
-        self.close();
+        self.shutdown();
     }
 }
