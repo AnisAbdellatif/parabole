@@ -23,7 +23,7 @@ import uniffi.parabole_ffi.TickReport
 import uniffi.parabole_ffi.TrackItem
 import uniffi.parabole_ffi.TrackKindItem
 
-/** What the driver needs from a real player; ExoPlayer implements it on the main thread. */
+/** What the driver needs from the player; [PlayerController] implements it on the main thread over the active engine. */
 interface PlayerPort {
     fun open(request: PlayRequestItem)
     fun selectTrack(kind: TrackKindItem, id: Long?)
@@ -81,6 +81,10 @@ class PlaybackDriver(
 
     init {
         scope.launch(start = CoroutineStart.UNDISPATCHED) { repo.events.collect { onEvent(it) } }
+    }
+
+    fun toast(text: String) {
+        toastFlow.tryEmit(text)
     }
 
     /** Asks the core to resolve [streamId]; the session arrives as `PlayReady`. */

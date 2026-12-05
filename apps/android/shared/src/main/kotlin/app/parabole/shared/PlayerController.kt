@@ -1,141 +1,207 @@
 package app.parabole.shared
 
-import android.content.Context
-import android.content.pm.ApplicationInfo
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import uniffi.parabole_ffi.PlayRequestItem
+import uniffi.parabole_ffi.PlayerState
 import uniffi.parabole_ffi.TickReport
 import uniffi.parabole_ffi.TrackKindItem
 
 /**
- * ExoPlayer behind a [PlaybackDriver]. Main thread only. Request URLs carry credentials: never log them.
- * [preferSoftwareDecoders] (debug flag, off by default): emulator hardware codecs can init fine and still fail on the first buffer.
+ * Engine-agnostic player owner: picks the engine with [EnginePolicy], falls back once per channel in AUTO,
+ * and gives the driver one [PlayerPort]. Main thread only. Request URLs carry credentials: never log them.
  */
 class PlayerController(
-    private val context: Context,
     repo: CoreRepository,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
+    private val engines: EngineSource,
+    private val settings: AppSettings,
+    private val memory: EngineMemory,
     neighbor: (current: Long, delta: Int) -> Long? = { _, _ -> null },
-    preferSoftwareDecoders: Boolean = false,
+    private val switchedText: (PlayerEngineId) -> String = { "Switched to ${it.key}" },
 ) : PlayerPort {
-    private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    private val exoTracks = ExoTracks()
-    private var trackItems = emptyList<uniffi.parabole_ffi.TrackItem>()
-    private var lastError: String? = null
-    private val bufferingFlow = kotlinx.coroutines.flow.MutableStateFlow(false)
-    private val qualityFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-    private val speedFlow = kotlinx.coroutines.flow.MutableStateFlow(1f)
-    val buffering: kotlinx.coroutines.flow.StateFlow<Boolean> = bufferingFlow
-    val quality: kotlinx.coroutines.flow.StateFlow<String?> = qualityFlow
-    val speed: kotlinx.coroutines.flow.StateFlow<Float> = speedFlow
+    private val engineFlow = MutableStateFlow<PlayerEngine?>(null)
+    val engine: StateFlow<PlayerEngine?> = engineFlow.asStateFlow()
+    private val bufferingFlow = MutableStateFlow(false)
+    private val qualityFlow = MutableStateFlow<String?>(null)
+    private val speedFlow = MutableStateFlow(1f)
+    val buffering: StateFlow<Boolean> = bufferingFlow.asStateFlow()
+    val quality: StateFlow<String?> = qualityFlow.asStateFlow()
+    val speed: StateFlow<Float> = speedFlow.asStateFlow()
 
-    private val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(preferSoftwareDecoders).apply {
-        if (preferSoftwareDecoders) {
-            setMediaCodecSelector { mime, secure, tunneling ->
-                MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling).sortedBy { !it.softwareOnly }
-            }
-        }
-    }
+    private val broken = HashSet<PlayerEngineId>()
+    private var bridge: Job? = null
+    private var lastRequest: PlayRequestItem? = null
+    private var channel: String? = null
+    private var switched = false
+    private var pinned: PlayerEngineId? = null
+    private var remember: PlayerEngineId? = null
+    private var openedAt = 0L
+    private var actionAt = 0L
+    private var readyLogged = true
+    private var lastLog = ""
+    private var blocked = false
 
-    val player: ExoPlayer = ExoPlayer.Builder(context, renderers)
-        .setHandleAudioBecomingNoisy(true)
-        .build()
     val driver = PlaybackDriver(repo, this, scope, neighbor)
 
-    init {
-        player.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                logState()
-                bufferingFlow.value = playbackState == Player.STATE_BUFFERING
-                driver.tickNow()
-            }
+    val availableEngines: Set<PlayerEngineId> get() = engines.available - broken
 
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                qualityFlow.value = qualityLabel(videoSize.width, videoSize.height)
-                logState()
-            }
-
-            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                trackItems = exoTracks.items(tracks)
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                lastError = error.errorCodeName
-                if (debuggable) PLog.i("player error=${error.errorCodeName}")
-                driver.tickNow()
-            }
-        })
-    }
-
-    private fun logState() {
-        val name = when (player.playbackState) {
-            Player.STATE_IDLE -> "IDLE"
-            Player.STATE_BUFFERING -> "BUFFERING"
-            Player.STATE_READY -> "READY"
-            else -> "ENDED"
-        }
-        val size = player.videoSize
-        if (debuggable) PLog.i("player state=$name size=${size.width}x${size.height}")
+    /** Remote key that starts a new stream: the time to first picture is measured from here. */
+    fun markUserAction() {
+        actionAt = nowMs()
     }
 
     override fun open(request: PlayRequestItem) {
-        lastError = null
-        qualityFlow.value = null
-        if (debuggable) PLog.i("player open title=${request.title} live=${request.isLive}")
-        val http = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(15_000)
-            .setDefaultRequestProperties(request.headers.associate { it.name to it.value })
-        request.userAgent?.let { http.setUserAgent(it) }
-        val item = MediaItem.Builder().setUri(request.url).apply {
-            if (request.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8)
-        }.build()
-        val source = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)).createMediaSource(item)
-        val start = request.startS?.takeIf { it > 0 && !request.isLive }
-        if (start != null) player.setMediaSource(source, (start * 1000).toLong()) else player.setMediaSource(source)
-        player.prepare()
-        player.playWhenReady = true
+        val key = channelKey(request.url)
+        if (key != channel) {
+            channel = key
+            switched = false
+            pinned = null
+            remember = null
+        }
+        lastRequest = request
+        blocked = !isStreamUrl(request.url)
+        if (blocked) return
+        val now = nowMs()
+        openedAt = if (now - actionAt < 5_000) actionAt else now
+        readyLogged = false
+        startOn(pinned ?: EnginePolicy.start(settings.playerEngine.value, availableEngines, memory.get(request.url)), request)
     }
 
-    override fun selectTrack(kind: TrackKindItem, id: Long?) = exoTracks.select(player, kind, id)
+    private fun startOn(id: PlayerEngineId, request: PlayRequestItem) {
+        var e = engineFlow.value
+        if (e == null || e.id != id) e = install(build(id))
+        e.open(request)
+        if (e.caps.supportsSpeed) e.setSpeed(speedFlow.value)
+    }
 
-    override fun report(): TickReport? = report(player, trackItems, lastError)
+    private fun build(id: PlayerEngineId): PlayerEngine {
+        var want = id
+        while (true) {
+            engines.create(want)?.let { return it }
+            check(want != PlayerEngineId.EXOPLAYER) { "no player engine could be created" }
+            broken += want
+            want = EnginePolicy.start(settings.playerEngine.value, availableEngines, null)
+        }
+    }
 
-    fun start(streamId: Long) = driver.start(streamId)
+    private fun install(next: PlayerEngine): PlayerEngine {
+        val old = engineFlow.value
+        old?.onChange = null
+        next.onChange = { driver.tickNow() }
+        engineFlow.value = next
+        bridge?.cancel()
+        bridge = scope.launch {
+            launch { next.buffering.collect { bufferingFlow.value = it } }
+            launch { next.quality.collect { qualityFlow.value = it } }
+        }
+        old?.release()
+        return next
+    }
+
+    override fun selectTrack(kind: TrackKindItem, id: Long?) {
+        engineFlow.value?.selectTrack(kind, id)
+    }
+
+    override fun report(): TickReport? {
+        if (blocked) return TickReport(0.0, null, PlayerState.Failed("ERROR_CODE_IO_BAD_URL_SCHEME"), null)
+        val e = engineFlow.value ?: return null
+        val r = e.report() ?: return null
+        log(e, r)
+        val failed = r.state as? PlayerState.Failed
+        val failure = when {
+            failed != null -> e.failureKind ?: classifyErrorName(failed.detail)
+            e.audioUnsupported && r.state == PlayerState.Playing -> FailureKind.FORMAT
+            else -> null
+        }
+        if (failure != null) {
+            val next = EnginePolicy.fallback(pinned ?: settings.playerEngine.value, availableEngines, e.id, failure, switched)
+            if (next != null && switchForFailure(next, e)) return TickReport(r.positionS, r.durationS, PlayerState.Loading, r.probe)
+        } else if (r.state == PlayerState.Playing || r.state == PlayerState.Paused) {
+            remember?.takeIf { it == e.id }?.let { id -> lastRequest?.let { memory.put(it.url, id) }; remember = null }
+        }
+        return r
+    }
+
+    private fun switchForFailure(next: PlayerEngineId, from: PlayerEngine): Boolean {
+        val req = lastRequest ?: return false
+        switched = true
+        startOn(next, resumeAt(req, from))
+        engineFlow.value?.let { remember = it.id; driver.toast(switchedText(it.id)) }
+        return true
+    }
+
+    private fun resumeAt(req: PlayRequestItem, from: PlayerEngine?): PlayRequestItem {
+        val pos = from?.positionMs()?.takeIf { !req.isLive && it > 0 }
+        return if (pos != null) req.copy(startS = pos / 1000.0) else req
+    }
+
+    /** Manual "Player" switch for the current stream only: pinned (no silent fallback), reopens at the same position. */
+    fun switchEngine(reopen: Boolean = true): PlayerEngineId {
+        val next = EnginePolicy.cycle(availableEngines, engineFlow.value?.id ?: PlayerEngineId.EXOPLAYER)
+        pinned = next
+        if (reopen) {
+            lastRequest?.let { startOn(next, resumeAt(it, engineFlow.value)) }
+            engineFlow.value?.let { driver.toast(switchedText(it.id)) }
+        }
+        return next
+    }
+
+    private fun log(e: PlayerEngine, r: TickReport) {
+        val state = when (r.state) {
+            is PlayerState.Failed -> "FAILED"
+            PlayerState.Loading -> "BUFFERING"
+            PlayerState.Ended -> "ENDED"
+            else -> "READY"
+        }
+        val p = r.probe
+        val line = "player engine=${e.id.name} state=$state size=${p?.width ?: 0}x${p?.height ?: 0} audio=${e.audioCodec ?: "none"}"
+        if (line == lastLog) return
+        lastLog = line
+        PLog.i(line)
+        if (state == "READY" && !readyLogged) {
+            readyLogged = true
+            PLog.i("player ready_ms=${nowMs() - openedAt}")
+        }
+    }
+
+    fun start(streamId: Long) {
+        markUserAction()
+        driver.start(streamId)
+    }
 
     fun togglePause() {
-        player.playWhenReady = !player.playWhenReady
+        val e = engineFlow.value ?: return
+        if (e.isPaused()) e.play() else e.pause()
         driver.tickNow()
     }
 
     fun setSpeed(value: Float) {
-        player.setPlaybackSpeed(value)
+        engineFlow.value?.takeIf { it.caps.supportsSpeed }?.setSpeed(value)
         speedFlow.value = value
     }
 
-    fun restart() = player.seekTo(0)
+    fun restart() {
+        engineFlow.value?.seekTo(0)
+    }
 
     fun seekBy(deltaMs: Long) {
-        if (player.isCurrentMediaItemLive || player.duration == C.TIME_UNSET) return
-        player.seekTo((player.currentPosition + deltaMs).coerceIn(0, player.duration))
+        val e = engineFlow.value ?: return
+        val duration = e.durationMs() ?: return
+        e.seekTo((e.positionMs() + deltaMs).coerceIn(0, duration))
     }
 
-    /** Closes the session first (final position save), then frees the player. */
+    /** Closes the session first (final position save), then frees the engine. */
     suspend fun release() {
         driver.release()
-        player.release()
+        bridge?.cancel()
+        engineFlow.value?.let { it.onChange = null; it.release() }
+        engineFlow.value = null
     }
 }
+
+private fun nowMs() = System.nanoTime() / 1_000_000

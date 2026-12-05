@@ -36,9 +36,6 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     api(project(":bridge"))
-    val media3 = "1.11.1"
-    api("androidx.media3:media3-exoplayer:$media3")
-    implementation("androidx.media3:media3-exoplayer-hls:$media3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("net.java.dev.jna:jna:5.19.1")
 }
