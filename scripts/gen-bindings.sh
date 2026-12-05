@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Throwaway spike: generate Kotlin and Swift bindings from the host build.
+# Generate Kotlin and Swift bindings from the host build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,4 +10,7 @@ for lang in kotlin swift; do
     --library "$tdir"/debug/libparabole_ffi.dylib \
     --language "$lang" --out-dir "$tdir/uniffi/$lang"
 done
-find $tdir/uniffi -type f
+swift_pkg_out="apps/apple/ParaboleKit/Sources/ParaboleFFIBindings"
+mkdir -p "$swift_pkg_out"
+cp "$tdir/uniffi/swift/parabole_ffi.swift" "$swift_pkg_out/"
+find "$tdir/uniffi" -type f

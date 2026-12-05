@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Throwaway spike: assemble apps/apple/ParaboleFFI.xcframework (iOS + tvOS, device + sim) and copy generated Swift.
+# Assemble apps/apple/ParaboleFFI.xcframework (macOS + iOS + tvOS) and copy generated Swift into ParaboleKit.
 # Run scripts/build-apple.sh and scripts/gen-bindings.sh first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,12 +12,13 @@ cp "$tdir/uniffi/swift/parabole_ffiFFI.h" "$hdr/"
 cp "$tdir/uniffi/swift/parabole_ffiFFI.modulemap" "$hdr/module.modulemap"
 
 args=()
-for t in aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-tvos aarch64-apple-tvos-sim; do
+for t in aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-tvos aarch64-apple-tvos-sim; do
   args+=(-library "$tdir/$t/release/libparabole_ffi.a" -headers "$hdr")
 done
 rm -rf "$out/ParaboleFFI.xcframework"
 xcodebuild -create-xcframework "${args[@]}" -output "$out/ParaboleFFI.xcframework"
 
-mkdir -p "$out/Generated"
-cp "$tdir/uniffi/swift/parabole_ffi.swift" "$out/Generated/"
+swift_out="$out/ParaboleKit/Sources/ParaboleFFIBindings"
+mkdir -p "$swift_out"
+cp "$tdir/uniffi/swift/parabole_ffi.swift" "$swift_out/"
 du -sh "$out"/ParaboleFFI.xcframework/*/
