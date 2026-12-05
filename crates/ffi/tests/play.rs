@@ -21,8 +21,8 @@ fn play_ready_carries_a_validated_request_without_leaking_it() {
     assert_eq!(s.stream_id(), Some(rig.id_of("One")));
     let shown = format!("{req:?} {s:?}");
     assert!(!shown.contains("secretpw"), "{shown}");
-    s.close();
-    rig.core.close();
+    s.shutdown();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn live_failure_reopens_with_backoff_then_gives_up() {
     }
     assert!(reopens >= 1, "no reopen");
     assert!(gave_up, "never gave up after {reopens} reopens");
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn vod_saves_position_resumes_and_stops_at_the_end() {
     assert!(!s.is_live());
     s.tick(report(PlayerState::Playing, Some(5.0), Some(1200.0)));
     s.tick(report(PlayerState::Playing, Some(600.0), Some(1200.0)));
-    s.close();
+    s.shutdown();
     rig.saved_position("Film", 600.0);
 
     let again = rig.session("Film");
@@ -86,7 +86,7 @@ fn vod_saves_position_resumes_and_stops_at_the_end() {
             .tick(report(PlayerState::Ended, None, None))
             .is_empty()
     );
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -97,8 +97,8 @@ fn close_is_idempotent_and_drop_still_saves() {
     let rig = rig();
     let s = rig.session("Film");
     s.tick(report(PlayerState::Playing, Some(300.0), Some(1200.0)));
-    s.close();
-    s.close();
+    s.shutdown();
+    s.shutdown();
     assert!(
         s.tick(report(PlayerState::Playing, Some(400.0), Some(1200.0)))
             .is_empty()
@@ -109,7 +109,7 @@ fn close_is_idempotent_and_drop_still_saves() {
     forgotten.tick(report(PlayerState::Playing, Some(500.0), Some(1200.0)));
     drop(forgotten);
     rig.saved_position("Film", 500.0);
-    rig.core.close();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -156,8 +156,8 @@ fn saved_language_is_selected_once() {
         }
     }
     assert_eq!(picks, [(TrackKindItem::Audio, Some(2))]);
-    s.close();
-    rig.core.close();
+    s.shutdown();
+    rig.core.shutdown();
 }
 
 #[test]
@@ -188,6 +188,26 @@ fn zap_by_number_and_neighbours() {
 
     assert_eq!(s.channel_step(1), Some(rig.id_of("Twelve")));
     assert_eq!(s.channel_step(-1), Some(rig.id_of("Three")));
-    s.close();
-    rig.core.close();
+    s.shutdown();
+    rig.core.shutdown();
+}
+
+#[test]
+fn select_category_changes_the_list_zapping_walks() {
+    if skip() {
+        return;
+    }
+    let rig = rig();
+    let src = rig.core.sources().unwrap()[0].id;
+    let films = rig
+        .core
+        .categories(src, parabole_ffi::MediaKind::Movie)
+        .unwrap();
+    rig.core
+        .select_category(src, parabole_ffi::MediaKind::Movie, films[0].key.clone())
+        .unwrap();
+    let s = rig.session("Film");
+    assert_eq!(s.channel_step(1), Some(rig.id_of("Film")));
+    s.shutdown();
+    rig.core.shutdown();
 }

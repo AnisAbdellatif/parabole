@@ -2,6 +2,7 @@
 use crate::core::ParaboleCore;
 use crate::error::{CoreError, scrub};
 use crate::types::{CategoryItem, MediaKind, StreamItem, StreamPage};
+use parabole_core::app::state::Sel;
 use parabole_core::db::Db;
 use parabole_core::epg::format::now_secs;
 use parabole_core::epg::view::now_next_for;
@@ -58,6 +59,21 @@ impl ParaboleCore {
             let rows =
                 c.db.categories(c.profile(), Some(source), media.into(), false)?;
             Ok(rows.into_iter().map(CategoryItem::from).collect())
+        })
+    }
+
+    /// Makes this category the list that `PlaySession::channel_step` and numeric zap walk.
+    pub fn select_category(
+        &self,
+        source: i64,
+        media: MediaKind,
+        category_key: String,
+    ) -> Result<(), CoreError> {
+        self.with_core(|c| {
+            c.state.tab = media.into();
+            c.state.source = None;
+            c.state.sel = Some(Sel::Category(source, category_key));
+            Ok(())
         })
     }
 
