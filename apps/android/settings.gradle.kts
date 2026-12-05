@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ParaboleSpike"
-include(":app")
+rootProject.name = "Parabole"
+include(":bridge", ":shared", ":tv")
