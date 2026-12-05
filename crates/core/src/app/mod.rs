@@ -7,6 +7,8 @@ pub mod events;
 pub mod nav;
 pub mod profiles;
 pub mod reload;
+#[cfg(test)]
+mod send_check;
 pub mod state;
 pub mod text;
 pub mod toasts;

@@ -6,6 +6,7 @@ mod account;
 pub mod alt_name;
 mod alternates;
 mod browse;
+mod browse_page;
 mod bulk;
 mod copy_favorites;
 mod epg;
