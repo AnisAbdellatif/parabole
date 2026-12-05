@@ -1,19 +1,40 @@
 //! Events the shells receive, mapped from worker events and the UI effects `reduce` returns.
 use crate::error::scrub;
+use crate::session::PlaySession;
 use parabole_core::app::events::UiEffect;
 use parabole_core::worker::Event;
+use std::sync::Arc;
 
 /// A `None` error means success.
 #[derive(uniffi::Enum, Debug, Clone, PartialEq, Eq)]
 pub enum CoreEvent {
     SourcesChanged,
-    RefreshStarted { source: i64 },
-    RefreshDone { source: i64, error: Option<String> },
+    RefreshStarted {
+        source: i64,
+    },
+    RefreshDone {
+        source: i64,
+        error: Option<String>,
+    },
     EpgChanged,
-    EpgUpdated { guide: i64, error: Option<String> },
-    Toast { text: String },
-    Error { detail: String },
-    PlayEmbedded { title: String },
+    EpgUpdated {
+        guide: i64,
+        error: Option<String>,
+    },
+    Toast {
+        text: String,
+    },
+    Error {
+        detail: String,
+    },
+    /// A stream resolved and is ready: the shell opens `session.request()` in its player and drives it with `tick`.
+    PlayReady {
+        session: Arc<PlaySession>,
+    },
+    /// The worker could not start playback (an external player failed to launch).
+    PlayFailed {
+        detail: String,
+    },
 }
 
 // Worker events deliberately not mapped yet (later tasks add them): InfoLoaded, SeriesLoaded, MetaLoaded,
@@ -35,7 +56,8 @@ pub fn map_data_event(ev: &Event) -> Option<CoreEvent> {
             guide: *id,
             error: outcome(r),
         }),
-        Event::Error(e) | Event::PlayFailed(e) => Some(CoreEvent::Error { detail: scrub(e) }),
+        Event::Error(e) => Some(CoreEvent::Error { detail: scrub(e) }),
+        Event::PlayFailed(e) => Some(CoreEvent::PlayFailed { detail: scrub(e) }),
         _ => None,
     }
 }

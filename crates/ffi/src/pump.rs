@@ -3,6 +3,7 @@ use crate::EventListener;
 use crate::core::lock_recover;
 use crate::error::scrub;
 use crate::events::{self, CoreEvent};
+use crate::playback::PlayHub;
 use parabole_core::app::AppCore;
 use parabole_core::app::events::{UiEffect, reduce};
 use parabole_core::playback::lifecycle::{Route, route};
@@ -29,6 +30,7 @@ pub(crate) fn spawn(
 }
 
 fn run(inner: &Shared, wake_rx: &Receiver<()>, stop: &AtomicBool, listener: &dyn EventListener) {
+    let hub = PlayHub::new(inner);
     loop {
         let woke = wake_rx.recv_timeout(Duration::from_secs(1));
         if stop.load(Ordering::Acquire) || matches!(woke, Err(RecvTimeoutError::Disconnected)) {
@@ -37,7 +39,7 @@ fn run(inner: &Shared, wake_rx: &Receiver<()>, stop: &AtomicBool, listener: &dyn
         // a panic anywhere in one round must not end event delivery
         let _ = catch_unwind(AssertUnwindSafe(|| {
             let mut out = Vec::new();
-            drain(inner, &mut out);
+            drain(inner, &hub, &mut out);
             // the `inner` lock is released here: a foreign callback must never run under it
             for ev in out {
                 let _ = catch_unwind(AssertUnwindSafe(|| listener.on_event(ev)));
@@ -46,23 +48,21 @@ fn run(inner: &Shared, wake_rx: &Receiver<()>, stop: &AtomicBool, listener: &dyn
     }
 }
 
-fn drain(inner: &Shared, out: &mut Vec<CoreEvent>) {
+fn drain(inner: &Shared, hub: &PlayHub, out: &mut Vec<CoreEvent>) {
     let mut guard = lock_recover(inner);
     let Some(core) = guard.as_mut() else {
         return;
     };
     while let Ok(ev) = core.worker.rx.try_recv() {
         // caught inside the lock so one bad event neither poisons it nor drops the rest
-        let _ = catch_unwind(AssertUnwindSafe(|| handle(core, ev, out)));
+        let _ = catch_unwind(AssertUnwindSafe(|| handle(core, hub, ev, out)));
     }
 }
 
-fn handle(core: &mut AppCore, ev: Event, out: &mut Vec<CoreEvent>) {
+fn handle(core: &mut AppCore, hub: &PlayHub, ev: Event, out: &mut Vec<CoreEvent>) {
     // no embedded session lives in `AppCore`, and external players are not used on mobile
     match route(ev, false) {
-        Route::Embed(play) => out.push(CoreEvent::PlayEmbedded {
-            title: scrub(&play.req.title),
-        }),
+        Route::Embed(play) => out.push(hub.open(*play)),
         Route::StopThenPass(ev) | Route::Pass(ev) => {
             out.extend(events::map_data_event(&ev));
             let effects = reduce(core, ev);
