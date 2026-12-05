@@ -1,23 +1,62 @@
 //! Events the shells receive, mapped from worker events and the UI effects `reduce` returns.
 use crate::error::scrub;
+use crate::types::{EpisodeItem, InfoItem, MediaKind, SeasonItem, StreamItem};
 use parabole_core::app::events::UiEffect;
 use parabole_core::worker::Event;
 
 /// A `None` error means success.
-#[derive(uniffi::Enum, Debug, Clone, PartialEq, Eq)]
+#[derive(uniffi::Enum, Debug, Clone, PartialEq)]
 pub enum CoreEvent {
     SourcesChanged,
-    RefreshStarted { source: i64 },
-    RefreshDone { source: i64, error: Option<String> },
+    RefreshStarted {
+        source: i64,
+    },
+    RefreshDone {
+        source: i64,
+        error: Option<String>,
+    },
     EpgChanged,
-    EpgUpdated { guide: i64, error: Option<String> },
-    Toast { text: String },
-    Error { detail: String },
-    PlayEmbedded { title: String },
+    EpgUpdated {
+        guide: i64,
+        error: Option<String>,
+    },
+    SearchResults {
+        seq: u64,
+        rows: Vec<StreamItem>,
+    },
+    InfoLoaded {
+        source: i64,
+        media: MediaKind,
+        key: String,
+        info: Option<InfoItem>,
+        error: Option<String>,
+    },
+    SeriesLoaded {
+        source: i64,
+        key: String,
+        seasons: Vec<SeasonItem>,
+        episodes: Vec<EpisodeItem>,
+        error: Option<String>,
+    },
+    MetaLoaded {
+        source: i64,
+        media: MediaKind,
+        key: String,
+        info: Option<InfoItem>,
+    },
+    Toast {
+        text: String,
+    },
+    Error {
+        detail: String,
+    },
+    PlayEmbedded {
+        title: String,
+    },
 }
 
-// Worker events deliberately not mapped yet (later tasks add them): InfoLoaded, SeriesLoaded, MetaLoaded,
-// SearchResults, AccountChecked, TestResult, Playing, PlayerStopped, UrlReady, Trakt, Sports, EpgRelinked.
+// Worker events deliberately not mapped yet (later tasks add them):
+// AccountChecked, TestResult, Playing, PlayerStopped, UrlReady, Trakt, Sports, EpgRelinked.
 
 fn outcome(r: &Result<(), String>) -> Option<String> {
     r.as_ref().err().map(|e| scrub(e))
@@ -34,6 +73,67 @@ pub fn map_data_event(ev: &Event) -> Option<CoreEvent> {
         Event::EpgUpdated(id, r) => Some(CoreEvent::EpgUpdated {
             guide: *id,
             error: outcome(r),
+        }),
+        Event::SearchResults { seq, rows } => Some(CoreEvent::SearchResults {
+            seq: *seq,
+            rows: rows.iter().cloned().map(StreamItem::from).collect(),
+        }),
+        Event::InfoLoaded {
+            source,
+            media,
+            key,
+            result,
+        } => {
+            let (info, error) = match result {
+                Ok(i) => (Some(InfoItem::from_provider(i)), None),
+                Err(e) => (None, Some(scrub(e))),
+            };
+            Some(CoreEvent::InfoLoaded {
+                source: *source,
+                media: (*media).into(),
+                key: key.clone(),
+                info,
+                error,
+            })
+        }
+        Event::SeriesLoaded {
+            source,
+            key,
+            result,
+        } => {
+            let (seasons, episodes, error) = match result {
+                Ok(list) => {
+                    let seasons = list.iter().map(SeasonItem::from).collect();
+                    let episodes = list
+                        .iter()
+                        .flat_map(|s| {
+                            s.episodes.iter().map(|ep| {
+                                EpisodeItem::from_episode(ep.clone(), s.number, None, false)
+                            })
+                        })
+                        .collect();
+                    (seasons, episodes, None)
+                }
+                Err(e) => (Vec::new(), Vec::new(), Some(scrub(e))),
+            };
+            Some(CoreEvent::SeriesLoaded {
+                source: *source,
+                key: key.clone(),
+                seasons,
+                episodes,
+                error,
+            })
+        }
+        Event::MetaLoaded {
+            source,
+            media,
+            key,
+            meta,
+        } => Some(CoreEvent::MetaLoaded {
+            source: *source,
+            media: (*media).into(),
+            key: key.clone(),
+            info: meta.as_ref().map(InfoItem::from_meta),
         }),
         Event::Error(e) | Event::PlayFailed(e) => Some(CoreEvent::Error { detail: scrub(e) }),
         _ => None,
@@ -54,43 +154,5 @@ pub fn map_effects(effects: Vec<UiEffect>) -> Vec<CoreEvent> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn refresh_errors_are_scrubbed_and_optional() {
-        let ev = Event::RefreshDone(3, Err("GET http://u:p@h/x failed".into()));
-        let Some(CoreEvent::RefreshDone { source, error }) = map_data_event(&ev) else {
-            panic!("expected RefreshDone");
-        };
-        assert_eq!(source, 3);
-        assert!(!error.unwrap().contains("u:p"));
-        assert_eq!(
-            map_data_event(&Event::RefreshDone(3, Ok(()))),
-            Some(CoreEvent::RefreshDone {
-                source: 3,
-                error: None
-            })
-        );
-        assert_eq!(map_data_event(&Event::SourceChanged), None);
-    }
-
-    #[test]
-    fn effects_map_and_ignore_the_rest() {
-        let out = map_effects(vec![
-            UiEffect::PushStatus,
-            UiEffect::ReloadSources,
-            UiEffect::RefreshEpg,
-            UiEffect::Toast("hi".into()),
-            UiEffect::Quit,
-        ]);
-        assert_eq!(
-            out,
-            [
-                CoreEvent::SourcesChanged,
-                CoreEvent::EpgChanged,
-                CoreEvent::Toast { text: "hi".into() }
-            ]
-        );
-    }
-}
+#[path = "events_tests.rs"]
+mod tests;

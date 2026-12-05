@@ -1,12 +1,12 @@
-pub mod epg;
-pub mod info;
-pub mod media;
-pub mod play;
-pub mod settings;
-pub mod source;
-pub mod stream;
+mod epg;
+mod info;
+mod media;
+mod play;
+mod settings;
+mod source;
+mod stream;
 
-pub use epg::{GridBlock, GridRow, GridTick, GuidePage, ProgrammeItem};
+pub use epg::{GridBlock, GridRow, GridTick, GuidePage, NowNextItem, ProgrammeItem};
 pub use info::{EpisodeItem, InfoItem, SeasonItem};
 pub use media::{CategoryItem, MediaKind, ProfileItem};
 pub use play::{

@@ -1,10 +1,14 @@
 //! `parabole-ffi`: UniFFI bindings crate for Parabole native TV apps.
 
+mod browse;
 mod config;
 mod core;
+mod epg;
 mod error;
 mod events;
+mod info;
 mod pump;
+mod search;
 mod sources;
 mod types;
 

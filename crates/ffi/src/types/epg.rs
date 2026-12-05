@@ -62,6 +62,13 @@ impl From<grid::Tick> for GridTick {
     }
 }
 
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct NowNextItem {
+    pub stream: i64,
+    pub now: Option<String>,
+    pub next: Option<String>,
+}
+
 #[derive(uniffi::Record, Debug, Clone, PartialEq)]
 pub struct GuidePage {
     pub rows: Vec<GridRow>,

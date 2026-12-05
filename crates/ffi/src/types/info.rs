@@ -75,6 +75,14 @@ fn split_csv(raw: Option<&str>) -> Vec<String> {
 }
 
 impl InfoItem {
+    pub fn from_provider(info: &MediaInfo) -> Self {
+        Self::from_core(String::new(), Some(info), None)
+    }
+
+    pub fn from_meta(meta: &Meta) -> Self {
+        Self::from_core(meta.title.clone(), None, Some(meta))
+    }
+
     pub fn from_core(
         fallback_title: String,
         provider: Option<&MediaInfo>,
@@ -123,13 +131,13 @@ impl InfoItem {
 
 impl From<MediaInfo> for InfoItem {
     fn from(info: MediaInfo) -> Self {
-        Self::from_core(String::new(), Some(&info), None)
+        Self::from_provider(&info)
     }
 }
 
 impl From<Meta> for InfoItem {
     fn from(meta: Meta) -> Self {
-        Self::from_core(meta.title.clone(), None, Some(&meta))
+        Self::from_meta(&meta)
     }
 }
 
@@ -209,5 +217,29 @@ mod tests {
         assert_eq!(provider_only.genres, vec!["Action", "Drama"]);
         assert_eq!(provider_only.cast, vec!["Alice", "Bob"]);
         assert_eq!(provider_only.rating, Some(7.5));
+    }
+
+    #[test]
+    fn info_from_meta_only_filters_urls() {
+        let meta = Meta {
+            origin: "IMDb".into(),
+            title: "Arrival".into(),
+            year: Some(2016),
+            rating: Some(7.9),
+            plot: Some("First contact.".into()),
+            poster: Some("javascript:alert(1)".into()),
+            genres: vec!["Drama".into(), "Sci-Fi".into()],
+            cast: vec!["Amy Adams".into()],
+            ..Default::default()
+        };
+        let item = InfoItem::from_meta(&meta);
+        assert_eq!(item.title, "Arrival");
+        assert_eq!(item.year.as_deref(), Some("2016"));
+        assert_eq!(item.rating, Some(7.9));
+        assert_eq!(item.plot.as_deref(), Some("First contact."));
+        assert_eq!(item.poster_url, None);
+        assert_eq!(item.backdrop_url, None);
+        assert_eq!(item.genres, vec!["Drama", "Sci-Fi"]);
+        assert_eq!(item.cast, vec!["Amy Adams"]);
     }
 }
