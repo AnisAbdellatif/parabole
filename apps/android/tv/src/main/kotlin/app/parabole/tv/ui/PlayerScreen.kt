@@ -90,11 +90,11 @@ private fun handleKey(
     return when (code) {
         in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> { d.zapDigit(code - KeyEvent.KEYCODE_0); show(); true }
         in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> { d.zapDigit(code - KeyEvent.KEYCODE_NUMPAD_0); show(); true }
-        KeyEvent.KEYCODE_CHANNEL_UP -> { d.channelStep(1); true }
-        KeyEvent.KEYCODE_CHANNEL_DOWN -> { d.channelStep(-1); true }
+        KeyEvent.KEYCODE_CHANNEL_UP -> { d.channelStep(1); show(); true }
+        KeyEvent.KEYCODE_CHANNEL_DOWN -> { d.channelStep(-1); show(); true }
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> { c.togglePause(); show(); true }
-        KeyEvent.KEYCODE_DPAD_UP -> { if (live) d.channelStep(1) else show(); true }
-        KeyEvent.KEYCODE_DPAD_DOWN -> { if (live) d.channelStep(-1) else show(); true }
+        KeyEvent.KEYCODE_DPAD_UP -> { if (live) d.channelStep(1); show(); true }
+        KeyEvent.KEYCODE_DPAD_DOWN -> { if (live) d.channelStep(-1); show(); true }
         KeyEvent.KEYCODE_DPAD_LEFT -> { if (!live) c.seekBy(-SEEK_MS); show(); true }
         KeyEvent.KEYCODE_DPAD_RIGHT -> { if (!live) c.seekBy(SEEK_MS); show(); true }
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {

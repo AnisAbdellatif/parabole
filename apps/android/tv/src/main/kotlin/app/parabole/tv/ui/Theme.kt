@@ -1,6 +1,8 @@
 package app.parabole.tv.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.tv.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,6 @@ fun ParaboleTheme(content: @Composable () -> Unit) {
             labelLarge = TextStyle(fontSize = 24.sp),
             labelMedium = TextStyle(fontSize = 24.sp),
         ),
-        content = content,
+        content = { CompositionLocalProvider(LocalContentColor provides Color.White, content = content) },
     )
 }

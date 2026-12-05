@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -34,7 +35,7 @@ private const val PREFETCH = 15
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun LiveScreen(container: AppContainer) {
+fun LiveScreen(container: AppContainer, autoFocus: Boolean) {
     val vm = container.live
     val state by vm.state.collectAsState()
     val sources by container.sources.state.collectAsState()
@@ -42,8 +43,14 @@ fun LiveScreen(container: AppContainer) {
     val firstChannel = remember { FocusRequester() }
     var focusedOnce by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.channels.isNotEmpty()) {
-        if (state.channels.isNotEmpty() && !focusedOnce) focusedOnce = firstChannel.tryRequest()
+    // Items are composed after this effect starts, so the request needs a few frames; skipped when the user is on the tab row.
+    LaunchedEffect(state.channels.firstOrNull()?.id) {
+        if (autoFocus && state.channels.isNotEmpty() && !focusedOnce) {
+            repeat(10) {
+                withFrameNanos { }
+                if (!focusedOnce) focusedOnce = firstChannel.tryRequest()
+            }
+        }
     }
     LaunchedEffect(listState, state.channels.size) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }.collect { visible ->

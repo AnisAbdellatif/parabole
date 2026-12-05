@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,22 +35,27 @@ fun AppNav(container: AppContainer) {
         return
     }
     val sources by container.sources.state.collectAsState()
-    var tab by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(sources.loaded) {
-        if (sources.loaded && tab < 0) tab = if (sources.sources.isEmpty()) 1 else 0
+    if (!sources.loaded) return
+    var tab by remember { mutableIntStateOf(if (sources.sources.isEmpty()) 1 else 0) }
+    var userPicked by remember { mutableStateOf(false) }
+    fun pick(i: Int) {
+        if (tab != i) {
+            tab = i
+            userPicked = true
+        }
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF0B1015)).padding(SafeArea)) {
         Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-            TabRow(selectedTabIndex = tab.coerceAtLeast(0)) {
+            TabRow(selectedTabIndex = tab) {
                 tabs.forEachIndexed { i, title ->
-                    Tab(selected = tab == i, onFocus = { tab = i }, onClick = { tab = i }) {
+                    Tab(selected = tab == i, onFocus = { pick(i) }, onClick = { pick(i) }) {
                         Text(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                     }
                 }
             }
         }
         when (tab) {
-            0 -> LiveScreen(container)
+            0 -> LiveScreen(container, autoFocus = !userPicked)
             1 -> SourcesScreen(container.sources)
         }
     }

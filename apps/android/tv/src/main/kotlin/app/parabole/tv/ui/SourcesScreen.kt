@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -82,20 +81,20 @@ fun SourcesScreen(vm: SourcesViewModel) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun SourceRow(s: SourceItem, onRefresh: () -> Unit, onDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(s.name, style = MaterialTheme.typography.titleMedium)
-            Text(listOfNotNull(kindLabel(s.kind), s.accountLine).joinToString(" · "), color = Muted)
-            val status = when {
-                s.refreshing -> "Refreshing…"
-                s.refreshedAgo != null -> "Updated ${s.refreshedAgo}"
-                else -> "Not refreshed yet"
-            }
-            Text(status, color = Muted)
-            s.error?.let { Text(it, color = Accent) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(s.name, style = MaterialTheme.typography.titleMedium)
+        Text(listOfNotNull(kindLabel(s.kind), s.accountLine).joinToString(" · "), color = Muted)
+        val status = when {
+            s.refreshing -> "Refreshing…"
+            s.refreshedAgo != null -> s.refreshedAgo!!.replaceFirstChar { it.uppercase() }
+            else -> "Not refreshed yet"
         }
-        FocusSurface(onClick = onRefresh) { Label(if (s.refreshing) "…" else "Refresh") }
-        FocusSurface(onClick = onDelete) { Label("Delete") }
+        Text(status, color = Muted)
+        s.error?.let { Text(it, color = Accent) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FocusSurface(onClick = onRefresh) { Label(if (s.refreshing) "…" else "Refresh") }
+            FocusSurface(onClick = onDelete) { Label("Delete") }
+        }
     }
 }
 

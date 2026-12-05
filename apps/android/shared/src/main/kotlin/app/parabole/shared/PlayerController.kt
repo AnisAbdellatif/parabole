@@ -12,6 +12,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.CoroutineScope
 import uniffi.parabole_ffi.PlayRequestItem
@@ -20,21 +21,29 @@ import uniffi.parabole_ffi.TrackKindItem
 
 /**
  * ExoPlayer behind a [PlaybackDriver]. Main thread only. Request URLs carry credentials: never log them.
- * [decoderFallback] (debug flag, off by default) lets the emulator fall back to a software decoder.
+ * [preferSoftwareDecoders] (debug flag, off by default): emulator hardware codecs can init fine and still fail on the first buffer.
  */
 class PlayerController(
     private val context: Context,
     repo: CoreRepository,
     scope: CoroutineScope,
     neighbor: (current: Long, delta: Int) -> Long? = { _, _ -> null },
-    decoderFallback: Boolean = false,
+    preferSoftwareDecoders: Boolean = false,
 ) : PlayerPort {
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     private val exoTracks = ExoTracks()
     private var trackItems = emptyList<uniffi.parabole_ffi.TrackItem>()
     private var lastError: String? = null
 
-    val player: ExoPlayer = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(decoderFallback))
+    private val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(preferSoftwareDecoders).apply {
+        if (preferSoftwareDecoders) {
+            setMediaCodecSelector { mime, secure, tunneling ->
+                MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling).sortedBy { !it.softwareOnly }
+            }
+        }
+    }
+
+    val player: ExoPlayer = ExoPlayer.Builder(context, renderers)
         .setHandleAudioBecomingNoisy(true)
         .build()
     val driver = PlaybackDriver(repo, this, scope, neighbor)
@@ -73,6 +82,7 @@ class PlayerController(
 
     override fun open(request: PlayRequestItem) {
         lastError = null
+        if (debuggable) PLog.i("player open title=${request.title} live=${request.isLive}")
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)

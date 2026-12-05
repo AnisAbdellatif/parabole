@@ -42,7 +42,7 @@ class AppContainer(private val app: Application) {
         private set
 
     fun play(streamId: Long) {
-        val controller = player ?: PlayerController(app, repo, scope, live::neighbor, DebugConfig.DECODER_FALLBACK).also { player = it }
+        val controller = player ?: PlayerController(app, repo, scope, live::neighbor, DebugConfig.SOFTWARE_DECODERS).also { player = it }
         controller.start(streamId)
     }
 
