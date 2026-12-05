@@ -142,6 +142,6 @@ public final class CoreHost {
         pumpTask?.cancel()
         pumpTask = nil
         observers.removeAll()
-        core.close()
+        core.shutdown()
     }
 }

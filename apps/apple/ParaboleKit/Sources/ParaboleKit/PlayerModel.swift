@@ -67,7 +67,7 @@ public final class PlayerModel: CustomStringConvertible, CustomDebugStringConver
             if let obsId { host.removeObserver(obsId) }
             if let clsId { host.unregisterSessionCloser(clsId) }
         }
-        activeSession?.close()
+        activeSession?.shutdown()
     }
 
     public func play(streamId: Int64, title: String = "") async {
@@ -138,7 +138,7 @@ public final class PlayerModel: CustomStringConvertible, CustomDebugStringConver
         engine.close()
         let current = session
         session = nil
-        current?.close()
+        current?.shutdown()
         resetState()
     }
 

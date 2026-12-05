@@ -68,7 +68,7 @@ public final class CoreClient: Sendable {
 
     public func closeCore() async {
         let core = self.core
-        await run { core.close() }
+        await run { core.shutdown() }
     }
 
     // MARK: - Sources
@@ -111,7 +111,8 @@ public final class CoreClient: Sendable {
         limit: Int64
     ) async throws -> StreamPage {
         try await runThrowing {
-            try $0.streams(
+            try $0.selectCategory(source: source, media: media, categoryKey: categoryKey)
+            return try $0.streams(
                 source: source,
                 media: media,
                 categoryKey: categoryKey,
@@ -184,6 +185,6 @@ public final class CoreClient: Sendable {
     }
 
     public func sessionClose(_ session: PlaySession) async {
-        await run { session.close() }
+        await run { session.shutdown() }
     }
 }
