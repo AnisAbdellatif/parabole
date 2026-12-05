@@ -7,7 +7,7 @@ use std::io::Read;
 use std::time::Duration;
 
 pub fn client() -> Result<Client> {
-    Client::builder()
+    crate::net::client_builder()
         .user_agent(DEFAULT_USER_AGENT)
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(20))

@@ -7,6 +7,7 @@ mod queue;
 mod store;
 
 use anyhow::{Context as _, Result};
+#[cfg(feature = "desktop")]
 use directories::ProjectDirs;
 use std::path::{Path, PathBuf};
 
@@ -21,6 +22,7 @@ pub use fetch::client as http_client;
 pub use loader::{Loader, decode};
 pub use queue::Size;
 
+#[cfg(feature = "desktop")]
 pub fn default_dir() -> Option<PathBuf> {
     ProjectDirs::from("dev", "parabole", "Parabole").map(|d| d.cache_dir().join("images"))
 }

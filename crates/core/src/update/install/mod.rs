@@ -35,9 +35,12 @@ pub fn cleanup() {
 #[cfg(not(windows))]
 fn save_download(data: &[u8], offer: &Offer) -> Result<InstallOutcome> {
     let name = offer.url.rsplit('/').next().unwrap_or("Parabole-update");
+    #[cfg(feature = "desktop")]
     let dir = directories::UserDirs::new()
         .and_then(|d| d.download_dir().map(PathBuf::from))
         .unwrap_or_else(std::env::temp_dir);
+    #[cfg(not(feature = "desktop"))]
+    let dir = std::env::temp_dir();
     let path = dir.join(name);
     std::fs::write(&path, data).with_context(|| format!("save {}", path.display()))?;
     Ok(InstallOutcome::Saved(path))

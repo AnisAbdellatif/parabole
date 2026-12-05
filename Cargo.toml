@@ -9,7 +9,7 @@ edition = "2024"
 default-run = "parabole"
 
 [dependencies]
-parabole-core = { path = "crates/core", default-features = false }
+parabole-core = { path = "crates/core", default-features = false, features = ["desktop", "tls-aws-lc"] }
 anyhow = "1.0.104"
 glow = { version = "0.18", optional = true }
 libmpv2 = { version = "7.0.1", optional = true }

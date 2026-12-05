@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use std::time::Duration;
 
 fn client() -> Result<reqwest::blocking::Client> {
-    reqwest::blocking::Client::builder()
+    crate::net::client_builder()
         .timeout(Duration::from_secs(600))
         .user_agent(concat!("parabole/", env!("CARGO_PKG_VERSION")))
         .build()

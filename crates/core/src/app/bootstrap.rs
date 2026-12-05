@@ -8,6 +8,7 @@ use crate::db::Db;
 use crate::db::writer::Writer;
 use crate::model::ProfileId;
 use crate::palette::build::PaletteState;
+#[cfg(feature = "desktop")]
 use crate::paths::install_mpv_script;
 use crate::sports::view::state::SportsState;
 use crate::worker::{self, Command, Repaint, sports_settings};
@@ -26,6 +27,7 @@ pub struct WindowPrefs {
 /// Opens the database, starts the writer and the worker (`wake` fires when it has events), loads the state
 /// from `state_file` next to the database (each UI has its own). Lists stay empty until the UI reloads.
 pub fn init(path: &Path, state_file: &str, wake: Repaint) -> Result<AppCore> {
+    #[cfg(feature = "desktop")]
     install_mpv_script(path);
     open(path, state_file, wake)
 }

@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn unconfigured_search_fails() {
-        let client = Client::new();
+        let client = crate::net::client_builder().build().unwrap();
         assert!(search(&client, &want("x", None), MediaKind::Movie).is_err());
         assert!(by_imdb(&client, "tt1", MediaKind::Movie).is_err());
     }

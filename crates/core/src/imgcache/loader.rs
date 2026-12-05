@@ -2,7 +2,7 @@
 //! Generic over the cached value `V` (the UI's image type); decoded pixels come out as `RgbaImage`.
 use super::lru::Lru;
 use super::queue::{self, Key, SIZES, Shared, Size, WORKERS};
-use super::{default_dir, fx, get_or_fetch, http_client, spawn_prune};
+use super::{fx, get_or_fetch, http_client, spawn_prune};
 use image::RgbaImage;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -48,9 +48,18 @@ pub fn decode(bytes: &[u8], size: Size) -> Option<RgbaImage> {
 }
 
 impl<V: Clone> Loader<V> {
-    /// `on_ready` runs on a worker thread: `Some(pixels)` on success, `None` on failure.
+    /// `Loader::with_dir` caching under the platform cache directory.
+    #[cfg(feature = "desktop")]
     pub fn new(on_ready: impl Fn(String, Size, Option<RgbaImage>) + Send + Sync + 'static) -> Self {
-        let queue = default_dir()
+        Self::with_dir(super::default_dir(), on_ready)
+    }
+
+    /// `on_ready` runs on a worker thread: `Some(pixels)` on success, `None` on failure. No `dir`: no fetching.
+    pub fn with_dir(
+        dir: Option<std::path::PathBuf>,
+        on_ready: impl Fn(String, Size, Option<RgbaImage>) + Send + Sync + 'static,
+    ) -> Self {
+        let queue = dir
             .inspect(|dir| spawn_prune(dir.clone()))
             .zip(http_client().ok())
             .map(|(dir, client)| {

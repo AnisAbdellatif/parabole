@@ -57,6 +57,7 @@ pub struct Session {
     pub quality_saved: bool,
     pub scrobble: Scrobble,
     /// Held while playing so the display and system stay awake; dropped on pause or stop.
+    #[cfg(feature = "desktop")]
     pub awake: Option<keepawake::KeepAwake>,
 }
 
@@ -82,10 +83,15 @@ impl Session {
             startup_ms: None,
             quality_saved: false,
             scrobble: Scrobble::default(),
+            #[cfg(feature = "desktop")]
             awake: None,
         }
     }
 
+    #[cfg(not(feature = "desktop"))]
+    pub fn keep_awake(&mut self, _paused: bool) {}
+
+    #[cfg(feature = "desktop")]
     pub fn keep_awake(&mut self, paused: bool) {
         if paused {
             self.awake = None;

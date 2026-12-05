@@ -230,7 +230,7 @@ mod tests {
         for bad in ["tt", "0133093", "tt1\") { x", "nm0000206", ""] {
             assert!(!valid_id(bad), "{bad}");
         }
-        let client = reqwest::blocking::Client::new();
+        let client = crate::net::client_builder().build().unwrap();
         assert!(fetch(&client, "tt1\"}").is_err());
     }
 

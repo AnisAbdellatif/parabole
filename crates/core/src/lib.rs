@@ -6,7 +6,9 @@ pub mod episodes;
 pub mod imgcache;
 pub mod meta;
 pub mod model;
+pub mod net;
 pub mod palette;
+#[cfg(feature = "desktop")]
 pub mod paths;
 pub mod playback;
 pub mod player;

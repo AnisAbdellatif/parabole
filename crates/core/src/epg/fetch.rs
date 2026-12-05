@@ -13,7 +13,7 @@ pub fn open(url: &str, user_agent: Option<&str>) -> Result<Box<dyn BufRead + Sen
     if !matches!(parsed.scheme(), "http" | "https") {
         bail!("guide URL must be http or https");
     }
-    let client = reqwest::blocking::Client::builder()
+    let client = crate::net::client_builder()
         .user_agent(user_agent.unwrap_or(DEFAULT_USER_AGENT))
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(600))
