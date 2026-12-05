@@ -8,6 +8,8 @@ mod series;
 #[cfg(test)]
 mod tests;
 pub mod urls;
+#[cfg(test)]
+mod urls_tests;
 
 use crate::model::{MediaInfo, MediaKind, ParsedPlaylist, Season, Source};
 pub use account::{AccountInfo, Expiry, format_date};

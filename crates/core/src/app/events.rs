@@ -87,6 +87,7 @@ pub fn reduce(core: &mut AppCore, ev: Event) -> Vec<UiEffect> {
         }
         Event::PlayFailed(msg) | Event::Error(msg) => vec![UiEffect::Toast(msg)],
         Event::ScanStatus(s) => vec![UiEffect::ScanStatus(s)],
+        #[cfg(feature = "self-update")]
         Event::Update(u) => crate::app::update::reduce(core, u),
         // consumed by the player, browse, dialog, palette and sports areas before they get here
         Event::PlayEmbedded(_)

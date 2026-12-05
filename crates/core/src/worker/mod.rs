@@ -16,12 +16,14 @@ pub mod sports_settings;
 #[cfg(test)]
 mod tests;
 pub mod trakt;
+#[cfg(feature = "self-update")]
 mod update;
 
 pub use embed::{EmbedPlay, SeriesCtx, Track, episode_key};
 pub use scan::{ScanControl, ScanStatus};
 pub use sports::SportsUpdate;
 pub use trakt::TraktUpdate;
+#[cfg(feature = "self-update")]
 pub use update::{UpdateEvent, channel as update_channel};
 
 use crate::db::Db;
@@ -137,11 +139,14 @@ pub enum Command {
         watched: bool,
     },
     /// `current` is the running app's version; answered by `Event::Update`.
+    #[cfg(feature = "self-update")]
     CheckUpdate {
         current: String,
         manual: bool,
     },
+    #[cfg(feature = "self-update")]
     InstallUpdate(crate::update::Offer),
+    #[cfg(feature = "self-update")]
     ToggleUpdateChannel {
         current: String,
     },
@@ -150,6 +155,7 @@ pub enum Command {
 
 #[derive(Debug)]
 pub enum Event {
+    #[cfg(feature = "self-update")]
     Update(UpdateEvent),
     Sports(SportsUpdate),
     Trakt(TraktUpdate),
@@ -350,14 +356,17 @@ impl Worker {
                 Ok(())
             }
             Command::Sports { sport, langs } => self.sports(sport, langs),
+            #[cfg(feature = "self-update")]
             Command::CheckUpdate { current, manual } => {
                 self.check_update(current, manual);
                 Ok(())
             }
+            #[cfg(feature = "self-update")]
             Command::InstallUpdate(offer) => {
                 self.install_update(offer);
                 Ok(())
             }
+            #[cfg(feature = "self-update")]
             Command::ToggleUpdateChannel { current } => self.toggle_update_channel(current),
             Command::TraktConnect(p) => self.trakt_job(trakt::Job::Connect(p)),
             Command::TraktCancel => self.trakt_job(trakt::Job::CancelConnect),
