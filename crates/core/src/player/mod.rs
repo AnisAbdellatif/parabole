@@ -19,6 +19,7 @@ pub use locate::find_binary;
 pub use settings::PlayerSettings;
 pub use state::{Notice, PlayerState, TrackInfo, TrackKind, parse_tracks};
 pub use stats::Stats;
+pub use validate::{clean_request, validate_url};
 
 use crate::model::PlayRequest;
 use anyhow::{Result, anyhow, bail};

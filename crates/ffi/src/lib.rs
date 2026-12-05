@@ -1,34 +1,32 @@
-//! Throwaway UniFFI stub: proves the cross-compile matrix (Android, iOS, tvOS).
+//! `parabole-ffi`: UniFFI bindings crate for Parabole native TV apps.
 
+mod config;
+mod error;
+mod types;
+
+use error::{CoreError, scrub};
 use std::sync::Arc;
 use std::time::Duration;
 
-uniffi::setup_scaffolding!();
+pub use config::{CoreConfig, Platform};
+pub use types::*;
 
-#[derive(uniffi::Error, thiserror::Error, Debug)]
-pub enum StubError {
-    #[error("invalid input: {detail}")]
-    Invalid { detail: String },
-    #[error("network error: {detail}")]
-    Network { detail: String },
-    #[error("storage error: {detail}")]
-    Storage { detail: String },
-}
+uniffi::setup_scaffolding!();
 
 #[uniffi::export]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
 }
 
-fn http_client() -> Result<reqwest::blocking::Client, StubError> {
+fn http_client() -> Result<reqwest::blocking::Client, CoreError> {
     let roots = rustls::RootCertStore {
         roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
     };
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let tls = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map_err(|e| StubError::Network {
-            detail: e.to_string(),
+        .map_err(|e| CoreError::Network {
+            detail: scrub(&e.to_string()),
         })?
         .with_root_certificates(roots)
         .with_no_client_auth();
@@ -36,19 +34,19 @@ fn http_client() -> Result<reqwest::blocking::Client, StubError> {
         .timeout(Duration::from_secs(10))
         .tls_backend_preconfigured(tls)
         .build()
-        .map_err(|_| StubError::Network {
+        .map_err(|_| CoreError::Network {
             detail: "client build failed".into(),
         })
 }
 
 /// Blocking GET; returns the first 200 bytes of the body.
 #[uniffi::export]
-pub fn fetch_text(url: String) -> Result<String, StubError> {
-    let parsed = reqwest::Url::parse(&url).map_err(|_| StubError::Invalid {
+pub fn fetch_text(url: String) -> Result<String, CoreError> {
+    let parsed = reqwest::Url::parse(&url).map_err(|_| CoreError::Invalid {
         detail: "not a valid URL".into(),
     })?;
     if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(StubError::Invalid {
+        return Err(CoreError::Invalid {
             detail: "only http/https allowed".into(),
         });
     }
@@ -58,21 +56,21 @@ pub fn fetch_text(url: String) -> Result<String, StubError> {
         .send()
         .and_then(|r| r.error_for_status())
         .and_then(|r| r.bytes())
-        .map_err(|e| StubError::Network {
-            detail: e.without_url().to_string(),
+        .map_err(|e| CoreError::Network {
+            detail: scrub(&e.without_url().to_string()),
         })?;
     let head = &body[..body.len().min(200)];
     Ok(String::from_utf8_lossy(head).into_owned())
 }
 
-fn storage(e: rusqlite::Error) -> StubError {
-    StubError::Storage {
-        detail: e.to_string(),
+fn storage(e: rusqlite::Error) -> CoreError {
+    CoreError::Storage {
+        detail: scrub(&e.to_string()),
     }
 }
 
 #[uniffi::export]
-pub fn db_roundtrip(path: String) -> Result<String, StubError> {
+pub fn db_roundtrip(path: String) -> Result<String, CoreError> {
     let conn = rusqlite::Connection::open(path).map_err(storage)?;
     conn.execute(
         "CREATE TABLE IF NOT EXISTS stub (id INTEGER PRIMARY KEY, v TEXT NOT NULL)",

@@ -3752,12 +3752,15 @@ dependencies = [
 name = "parabole-ffi"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
+ "parabole-core",
  "reqwest",
  "rusqlite",
  "rustls",
  "tempfile",
  "thiserror 2.0.21",
  "uniffi",
+ "url",
  "webpki-roots",
 ]
 

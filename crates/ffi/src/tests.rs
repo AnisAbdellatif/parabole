@@ -17,7 +17,7 @@ fn db_roundtrip_returns_inserted_value() {
 #[test]
 fn fetch_text_rejects_non_http() {
     let err = fetch_text("file:///etc/passwd".into()).expect_err("must reject");
-    assert!(matches!(err, StubError::Invalid { .. }));
+    assert!(matches!(err, CoreError::Invalid { .. }));
 }
 
 struct Counter(Mutex<mpsc::Sender<String>>);
