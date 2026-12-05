@@ -60,7 +60,7 @@ class TestCore : AutoCloseable {
     override fun close() {
         scope.cancel()
         mainScope.cancel()
-        core.close()
+        core.shutdown()
         dir.deleteRecursively()
     }
 }

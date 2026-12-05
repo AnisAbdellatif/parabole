@@ -16,18 +16,6 @@ case "${1:-}" in
     bash scripts/gen-bindings.sh >&2
     rm -rf "$out" && mkdir -p "$out"
     cp -R "$tdir/uniffi/kotlin/." "$out/"
-    # Workaround: the exported `close()` of ParaboleCore/PlaySession collides with the generated AutoCloseable.close().
-    python3 - "$out/uniffi/parabole_ffi/parabole_ffi.kt" <<'PY'
-import re, sys
-path = sys.argv[1]
-src = open(path).read()
-auto = re.compile(r"[ \t]*@Synchronized\n[ \t]*override fun close\(\) \{\n[ \t]*this\.destroy\(\)\n[ \t]*\}\n")
-for cls in ("ParaboleCore", "PlaySession"):
-    i = src.index("open class " + cls + ":")
-    m = auto.search(src, i)
-    src = src[:m.start()] + src[m.end():]
-open(path, "w").write(src)
-PY
     ;;
   *) echo "usage: $0 build|dir|kotlin <outdir>" >&2; exit 2 ;;
 esac

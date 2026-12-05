@@ -125,8 +125,8 @@ class PlaybackDriverTest {
             d.ui.awaitFirst { it.status == PlayStatus.ACTIVE }
             runBlocking { d.release(); d.release() }
             assertEquals(PlayStatus.ENDED, d.ui.value.status)
-            t.core.close()
-            t.core.close()
+            t.core.shutdown()
+            t.core.shutdown()
         }
     }
 

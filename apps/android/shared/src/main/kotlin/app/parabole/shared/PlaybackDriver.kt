@@ -105,7 +105,7 @@ class PlaybackDriver(
         session = next
         tickJob?.cancel()
         autoNextJob?.cancel()
-        old?.let { repo.call { _ -> it.close() } }
+        old?.let { repo.call { _ -> it.shutdown() } }
         val req = repo.call { next.request() }
         mutable.update { PlayerUiState(status = PlayStatus.ACTIVE, title = req.title, isLive = req.isLive) }
         port.open(req)
@@ -224,7 +224,7 @@ class PlaybackDriver(
         autoNextJob?.cancel()
         val s = session
         session = null
-        if (s != null) runCatching { repo.call { _ -> s.close() } }
+        if (s != null) runCatching { repo.call { _ -> s.shutdown() } }
         mutable.update { it.copy(status = PlayStatus.ENDED) }
     }
 

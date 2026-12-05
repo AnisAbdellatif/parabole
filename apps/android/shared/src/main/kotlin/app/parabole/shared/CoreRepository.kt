@@ -52,7 +52,10 @@ class CoreRepository(
 
     suspend fun categories(source: Long): List<CategoryItem> = call { it.categories(source, MediaKind.LIVE) }
     suspend fun streams(source: Long, category: String, offset: Long, limit: Long): StreamPage =
-        call { it.streams(source, MediaKind.LIVE, category, offset, limit) }
+        call {
+            it.selectCategory(source, MediaKind.LIVE, category)
+            it.streams(source, MediaKind.LIVE, category, offset, limit)
+        }
     suspend fun favorites(offset: Long, limit: Long): StreamPage = call { it.favorites(MediaKind.LIVE, offset, limit) }
     suspend fun setFavorite(streamId: Long, on: Boolean) = call { it.setFavorite(streamId, on) }
     suspend fun nowNext(ids: List<Long>): List<NowNextItem> = call { it.nowNext(ids) }

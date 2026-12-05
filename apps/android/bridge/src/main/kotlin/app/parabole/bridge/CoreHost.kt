@@ -25,7 +25,7 @@ class CoreHost(context: Context) {
     /** Close every PlaySession before calling this: it saves the final position. */
     @Synchronized
     fun close() {
-        core?.close()
+        core?.shutdown()
         core = null
     }
 
