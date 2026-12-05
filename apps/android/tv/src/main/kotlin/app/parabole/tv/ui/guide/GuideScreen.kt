@@ -22,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,9 +77,8 @@ private fun Grid(vm: GuideViewModel, state: GuideUiState, play: (Long) -> Unit) 
     val listState = rememberLazyListState()
     val first = remember { FocusRequester() }
     LaunchedEffect(state.rows.isNotEmpty()) { first.tryRequest() }
-    LaunchedEffect(listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index, state.rows.size) {
-        val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-        if (last >= state.rows.size - 6) vm.loadMore()
+    LaunchedEffect(listState, state.rows.size) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { if (it >= state.rows.size - 6) vm.loadMore() }
     }
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = 28.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
         val timeline = maxWidth - NameWidth

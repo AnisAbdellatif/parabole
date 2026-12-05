@@ -13,5 +13,4 @@
     <string name="search_prompt_body">Type at least two letters. Results appear as you type.</string>
     <string name="search_none_title">No matches</string>
     <string name="search_none_body">Try fewer or different letters.</string>
-    <string name="search_searching">Searching</string>
 </resources>

@@ -2,7 +2,6 @@
 <resources>
     <string name="group_favorites">Favorites</string>
     <string name="group_recent">Recently watched</string>
-    <string name="groups_title">Groups</string>
     <plurals name="live_channels">
         <item quantity="one">%d channel</item>
         <item quantity="other">%d channels</item>

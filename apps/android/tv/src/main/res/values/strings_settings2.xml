@@ -12,7 +12,6 @@
     <string name="src_never">Not refreshed yet</string>
     <string name="src_remove_title">Remove %1$s?</string>
     <string name="src_remove_body">Its channels, favorites and history are deleted from this device.</string>
-    <string name="src_empty">No sources yet</string>
     <string name="play_resume_title">Resume last channel on start</string>
     <string name="play_resume_body">Open the app straight into the channel you watched last.</string>
     <string name="about_version">App version %1$s</string>
