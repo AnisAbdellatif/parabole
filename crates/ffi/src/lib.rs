@@ -7,6 +7,7 @@ mod epg;
 mod error;
 mod events;
 mod info;
+mod paste;
 mod playback;
 mod pump;
 mod search;
