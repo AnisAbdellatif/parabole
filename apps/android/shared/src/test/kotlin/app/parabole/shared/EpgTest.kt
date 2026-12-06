@@ -3,6 +3,7 @@ package app.parabole.shared
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.parabole_ffi.CategoryItem
@@ -50,6 +51,42 @@ class EpgTest {
         now = 1400
         assertEquals(listOf(1L, 2L), cache.missing(listOf(1, 2)))
         cache.clear()
+        assertTrue(cache.snapshot().isEmpty())
+    }
+
+    @Test
+    fun cacheStaysBoundedAcrossVisibleBatches() {
+        val cache = EpgCache { 1000 }
+        val slot = EpgSlot(fetchedAt = 1000)
+        var peak = 0
+        for (ids in (1L..4096L).chunked(60)) {
+            cache.put(cache.missing(ids).associateWith { slot })
+            assertTrue(cache.missing(ids).isEmpty())
+            peak = maxOf(peak, cache.snapshot().size)
+        }
+        assertEquals(256, cache.snapshot().size)
+        assertEquals(256, peak)
+    }
+
+    @Test
+    fun cacheKeepsAccessedSlotsAndRefetchesEvictedSlots() {
+        val cache = EpgCache { 1000 }
+        val slot = EpgSlot(fetchedAt = 1000)
+        cache.put((1L..260L).associateWith { slot })
+        val before = cache.snapshot()
+        assertThrows(UnsupportedOperationException::class.java) {
+            (before as MutableMap).clear()
+        }
+        assertTrue(cache.missing(listOf(5L)).isEmpty())
+
+        cache.put(mapOf(261L to slot))
+        val need = cache.missing(listOf(5L, 6L))
+        assertEquals(listOf(6L), need)
+        cache.put(need.associateWith { slot })
+        assertTrue(cache.missing(listOf(5L, 6L, 261L)).isEmpty())
+
+        cache.clear()
+        assertEquals((5L..260L).toSet(), before.keys)
         assertTrue(cache.snapshot().isEmpty())
     }
 

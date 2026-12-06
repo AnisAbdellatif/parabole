@@ -1,5 +1,6 @@
 package app.parabole.shared
 
+import java.util.Collections
 import uniffi.parabole_ffi.NowNextItem
 import uniffi.parabole_ffi.ProgrammeItem
 
@@ -45,12 +46,21 @@ fun slotFrom(nn: NowNextItem?, schedule: List<ProgrammeItem>, now: Long): EpgSlo
 
 /** Remembers slots per stream id and says which of the asked ids need a fresh fetch. */
 class EpgCache(private val clock: () -> Long = { System.currentTimeMillis() / 1000 }) {
-    private val slots = HashMap<Long, EpgSlot>()
+    private val slots = object : LinkedHashMap<Long, EpgSlot>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, EpgSlot>?): Boolean = size > 256
+    }
 
+    @Synchronized
     fun missing(ids: List<Long>): List<Long> = clock().let { now -> ids.filter { slots[it]?.stale(now) != false } }
+
+    @Synchronized
     fun put(items: Map<Long, EpgSlot>) { slots.putAll(items) }
+
+    @Synchronized
     fun clear() = slots.clear()
-    fun snapshot(): Map<Long, EpgSlot> = HashMap(slots)
+
+    @Synchronized
+    fun snapshot(): Map<Long, EpgSlot> = Collections.unmodifiableMap(HashMap(slots))
 }
 
 /** Digits typed on the remote build a channel number; the buffer restarts after [timeoutMs] of silence. */
