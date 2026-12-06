@@ -39,7 +39,7 @@ import uniffi.parabole_ffi.StreamItem
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun ChannelRowItem(
-    number: Int,
+    number: Long,
     item: StreamItem,
     slot: EpgSlot?,
     nowS: Long,

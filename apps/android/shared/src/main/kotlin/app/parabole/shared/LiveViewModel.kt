@@ -20,7 +20,10 @@ const val FAVORITES_KEY = "\u0000favorites"
 const val RECENT_KEY = "\u0000recent"
 
 fun isPseudoCategory(key: String) = key == FAVORITES_KEY || key == RECENT_KEY
-const val PAGE_SIZE = 100L
+private const val PAGE_SIZE = 100L
+private const val RELOAD_LIMIT = 500L
+
+private fun pageStart(index: Long) = index / PAGE_SIZE * PAGE_SIZE
 
 data class LiveUiState(
     val sourceId: Long? = null,
@@ -29,12 +32,19 @@ data class LiveUiState(
     val recentCount: Long = 0,
     val selectedKey: String? = null,
     val channels: List<StreamItem> = emptyList(),
+    val windowStart: Long = 0,
+    val windowId: Long = 0,
     val total: Long = 0,
     val loading: Boolean = false,
     val loaded: Boolean = false,
     val epg: Map<Long, EpgSlot> = emptyMap(),
     val error: String? = null,
-)
+) {
+    val windowEnd: Long get() = windowStart + channels.size
+    fun channelNumber(index: Int): Long = windowStart + index + 1
+    fun channelAt(index: Long): StreamItem? =
+        if (index in windowStart until windowEnd) channels[(index - windowStart).toInt()] else null
+}
 
 /** One row of the group column; Favorites and Recently watched come first. */
 data class GroupEntry(val key: String, val name: String, val count: Long)
@@ -79,39 +89,70 @@ class LiveViewModel(
     }
 
     fun selectCategory(key: String) {
-        if (key == state.value.selectedKey && state.value.loaded) return
-        scope.launch { lock.withLock { loadFirst(key, keep = 0) } }
-    }
-
-    fun loadMore() {
-        val s = state.value
-        if (s.loading || !s.loaded || s.channels.size >= s.total) return
-        scope.launch { lock.withLock { loadNextPage() } }
-    }
-
-    /** Loads pages until [index] exists (type-ahead jumps); false when the list is shorter. */
-    suspend fun ensureLoaded(index: Int): Boolean = lock.withLock {
-        while (state.value.channels.size <= index && state.value.channels.size < state.value.total) {
-            if (!loadNextPage()) break
-        }
-        index in state.value.channels.indices
-    }
-
-    private suspend fun loadNextPage(): Boolean {
-        val cur = state.value
-        val key = cur.selectedKey ?: return false
-        if (cur.channels.size >= cur.total) return false
-        mutable.update { it.copy(loading = true) }
-        return try {
-            val page = fetch(cur.sourceId, key, cur.channels.size.toLong(), PAGE_SIZE)
-            mutable.update { st ->
-                val known = st.channels.mapTo(HashSet()) { it.id }
-                st.copy(channels = st.channels + page.rows.filter { it.id !in known }, total = page.total, loading = false)
+        scope.launch {
+            lock.withLock {
+                val cur = state.value
+                if (key == cur.selectedKey && cur.loaded) return@withLock
+                if (!isPseudoCategory(key) && cur.categories.none { it.key == key }) return@withLock
+                resetWindow(cur.sourceId, key)
+                reloadWindow()
             }
-            page.rows.isNotEmpty()
+        }
+    }
+
+    suspend fun loadAdjacent(observed: LiveUiState, before: Boolean) = lock.withLock {
+        val cur = state.value
+        if (observed.windowId != cur.windowId || cur.channels.isEmpty()) return@withLock
+        if (before && observed.windowStart == cur.windowStart && cur.windowStart > 0) {
+            extendWindow(cur, before = true)
+        } else if (!before && observed.windowEnd == cur.windowEnd && cur.windowEnd < cur.total) {
+            extendWindow(cur, before = false)
+        }
+    }
+
+    /** Returns the stable ID at an absolute zero-based index, fetching only its page on a miss. */
+    suspend fun ensureLoaded(index: Long, windowId: Long = state.value.windowId): Long? = lock.withLock {
+        val cur = state.value
+        if (cur.windowId != windowId) return@withLock null
+        loadChannel(cur, index)
+    }
+
+    private suspend fun loadChannel(cur: LiveUiState, index: Long): Long? {
+        if (index !in 0 until cur.total) return null
+        cur.channelAt(index)?.let { return it.id }
+        val key = cur.selectedKey ?: return null
+        loadRows {
+            val page = fetch(cur.sourceId, key, pageStart(index), PAGE_SIZE)
+            if (index < page.total) replaceWindow(page) else reloadWindowRows(cur, key)
+        }
+        return state.value.channelAt(index)?.id
+    }
+
+    private suspend fun extendWindow(cur: LiveUiState, before: Boolean) {
+        val key = cur.selectedKey ?: return
+        val offset = if (before) cur.windowStart - PAGE_SIZE else cur.windowEnd
+        loadRows {
+            val page = fetch(cur.sourceId, key, offset, PAGE_SIZE)
+            val ids = cur.channels.mapTo(HashSet()) { it.id }
+            if (page.total != cur.total || page.rows.isEmpty() || page.rows.any { it.id in ids }) {
+                reloadWindowRows(cur, key)
+            } else {
+                mutable.update {
+                    if (before) it.copy(channels = page.rows + it.channels, windowStart = page.offset)
+                    else it.copy(channels = it.channels + page.rows)
+                }
+            }
+        }
+    }
+
+    private suspend fun loadRows(load: suspend () -> Unit) {
+        mutable.update { it.copy(loading = true, error = null) }
+        try {
+            load()
         } catch (e: CoreFailure) {
-            mutable.update { it.copy(loading = false, error = e.text) }
-            false
+            mutable.update { it.copy(error = e.text) }
+        } finally {
+            mutable.update { it.copy(loading = false, loaded = true) }
         }
     }
 
@@ -124,9 +165,9 @@ class LiveViewModel(
             lock.withLock {
                 try {
                     repo.setFavorite(streamId, on)
-                    val st = state.value
-                    mutable.update { it.copy(favoritesCount = repo.favorites(0, 1).total) }
-                    st.selectedKey?.let { loadFirst(it, keep = st.channels.size) }
+                    val count = repo.favorites(0, 1).total
+                    mutable.update { it.copy(favoritesCount = count) }
+                    reloadWindow()
                 } catch (e: CoreFailure) {
                     mutable.update { st ->
                         st.copy(error = e.text, channels = st.channels.map { if (it.id == streamId) it.copy(favorite = !on) else it })
@@ -146,12 +187,16 @@ class LiveViewModel(
         }
     }
 
-    /** The loaded channel `delta` rows from [current], wrapping inside the loaded range. */
-    fun neighbor(current: Long, delta: Int): Long? {
-        val rows = state.value.channels
-        val i = rows.indexOfFirst { it.id == current }
-        if (i < 0 || rows.isEmpty()) return null
-        return rows[Math.floorMod(i + delta, rows.size)].id
+    /** Steps in the selected category, wrapping only at its true ends. */
+    suspend fun neighbor(current: Long, delta: Int): Long? = lock.withLock {
+        val cur = state.value
+        val i = cur.channels.indexOfFirst { it.id == current }
+        if (i < 0 || cur.total == 0L) return@withLock null
+        val index = (cur.windowStart + i + delta).mod(cur.total)
+        // A failed read is not a reason to step in a different category.
+        val target = loadChannel(cur, index) ?: return@withLock current
+        lastFocusedId = target
+        target
     }
 
     fun dismissError() = mutable.update { it.copy(error = null) }
@@ -176,7 +221,7 @@ class LiveViewModel(
         try {
             val source = repo.sources().firstOrNull()?.id
             if (source == null) {
-                mutable.value = LiveUiState(loaded = true)
+                mutable.value = LiveUiState(loaded = true, windowId = state.value.windowId + 1)
                 return@withLock
             }
             val cats = repo.categories(source)
@@ -185,23 +230,43 @@ class LiveViewModel(
             val keep = state.value
             val special = keep.selectedKey?.takeIf { it == FAVORITES_KEY || it == RECENT_KEY }
             val key = special ?: keep.selectedKey?.takeIf { k -> cats.any { it.key == k } } ?: cats.firstOrNull()?.key
-            mutable.update { it.copy(sourceId = source, categories = cats, favoritesCount = favs, recentCount = recent, selectedKey = key) }
-            if (key == null) mutable.update { it.copy(channels = emptyList(), total = 0, loaded = true) } else loadFirst(key, keep.channels.size)
+            if (source != keep.sourceId || key != keep.selectedKey) resetWindow(source, key)
+            mutable.update { it.copy(categories = cats, favoritesCount = favs, recentCount = recent) }
+            reloadWindow()
         } catch (e: CoreFailure) {
             mutable.update { it.copy(error = e.text, loaded = true) }
         }
     }
 
-    private suspend fun loadFirst(key: String, keep: Int) {
-        val limit = keep.toLong().coerceIn(PAGE_SIZE, 500)
-        mutable.update { it.copy(selectedKey = key, loading = true, error = null, channels = if (it.selectedKey == key) it.channels else emptyList()) }
-        try {
-            val page = fetch(state.value.sourceId, key, 0, limit)
-            mutable.update { it.copy(channels = page.rows, total = page.total, loading = false, loaded = true) }
-            PLog.i("live channels=${page.rows.size} total=${page.total}")
-        } catch (e: CoreFailure) {
-            mutable.update { it.copy(loading = false, loaded = true, error = e.text) }
+    private fun resetWindow(source: Long?, key: String?) = mutable.update {
+        it.copy(sourceId = source, selectedKey = key, channels = emptyList(), windowStart = 0,
+            windowId = it.windowId + 1, total = 0, loaded = false, loading = key != null, error = null)
+    }
+
+    private suspend fun reloadWindow() {
+        val cur = state.value
+        val key = cur.selectedKey
+        if (key == null) mutable.update { it.copy(loaded = true) }
+        else loadRows {
+            reloadWindowRows(cur, key)
+            val window = state.value
+            PLog.i("live channels=${window.channels.size} total=${window.total}")
         }
+    }
+
+    private suspend fun reloadWindowRows(cur: LiveUiState, key: String) {
+        val limit = pageStart(cur.channels.size + PAGE_SIZE - 1).coerceIn(PAGE_SIZE, RELOAD_LIMIT)
+        val focused = cur.channels.indexOfFirst { it.id == lastFocusedId }.coerceAtLeast(0)
+        val start = maxOf(cur.windowStart, pageStart(cur.windowStart + focused) - limit + PAGE_SIZE)
+        val page = fetch(cur.sourceId, key, start, limit)
+        replaceWindow(if (page.rows.isEmpty() && start > 0 && page.total > 0) {
+            fetch(cur.sourceId, key, pageStart(page.total - 1), limit)
+        } else page)
+    }
+
+    private fun replaceWindow(page: StreamPage) = mutable.update {
+        it.copy(channels = page.rows, windowStart = if (page.total == 0L) 0 else page.offset,
+            windowId = it.windowId + 1, total = page.total)
     }
 
     private suspend fun fetch(source: Long?, key: String, offset: Long, limit: Long): StreamPage = when (key) {

@@ -21,7 +21,7 @@ class PlayerController(
     private val engines: EngineSource,
     private val settings: AppSettings,
     private val memory: EngineMemory,
-    neighbor: (current: Long, delta: Int) -> Long? = { _, _ -> null },
+    neighbor: suspend (current: Long, delta: Int) -> Long? = { _, _ -> null },
     private val switchedText: (PlayerEngineId) -> String = { "Switched to ${it.key}" },
 ) : PlayerPort {
     private val engineFlow = MutableStateFlow<PlayerEngine?>(null)

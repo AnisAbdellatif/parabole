@@ -63,7 +63,7 @@ class PlaybackDriver(
     private val repo: CoreRepository,
     private val port: PlayerPort,
     scope: CoroutineScope,
-    private val neighbor: (current: Long, delta: Int) -> Long? = { _, _ -> null },
+    private val neighbor: suspend (current: Long, delta: Int) -> Long? = { _, _ -> null },
     private val tickMs: Long = 1000,
     private val zapPollMs: Long = 500,
 ) {

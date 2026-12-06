@@ -41,7 +41,7 @@ private val BottomScrim = Brush.verticalGradient(0f to Color.Transparent, 0.4f t
 /** Bottom banner: channel identity, now/next with progress, quality badge and wall clock (live) or the seek bar (VOD). */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun InfoBar(controller: PlayerController, ui: PlayerUiState, item: StreamItem?, number: Int?, slot: EpgSlot?, modifier: Modifier = Modifier) {
+fun InfoBar(controller: PlayerController, ui: PlayerUiState, item: StreamItem?, number: Long?, slot: EpgSlot?, modifier: Modifier = Modifier) {
     val nowS = rememberNowSeconds()
     val quality by controller.quality.collectAsState()
     Column(modifier.fillMaxWidth().background(BottomScrim).padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV).padding(top = 64.dp)) {

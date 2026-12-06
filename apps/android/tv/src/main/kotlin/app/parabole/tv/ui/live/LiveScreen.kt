@@ -74,7 +74,7 @@ fun LiveScreen(container: AppContainer, onGoSettings: () -> Unit) {
         val at = state.channels.indexOfFirst { it.id == focused?.id }.let { if (it >= 0) it else 0 }
         val f = state.channels.getOrNull(at)
         DetailPane(
-            f, if (f != null) at + 1 else null,
+            f, if (f != null) state.channelNumber(at) else null,
             f?.let { state.epg[it.id] }, nowS, playing = false, modifier = Modifier.width(300.dp),
         )
     }

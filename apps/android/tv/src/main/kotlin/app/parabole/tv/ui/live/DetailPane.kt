@@ -30,7 +30,7 @@ import uniffi.parabole_ffi.StreamItem
 /** Larger logo plus now/next details for the focused channel. Also used as the expanded card in the player panel. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-fun DetailPane(item: StreamItem?, number: Int?, slot: EpgSlot?, nowS: Long, playing: Boolean, modifier: Modifier = Modifier, showHint: Boolean = true) {
+fun DetailPane(item: StreamItem?, number: Long?, slot: EpgSlot?, nowS: Long, playing: Boolean, modifier: Modifier = Modifier, showHint: Boolean = true) {
     Column(
         modifier.fillMaxHeight().background(Palette.SurfaceLow, RoundedCornerShape(Dimens.CardRadius)).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
