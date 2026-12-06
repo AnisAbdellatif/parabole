@@ -24,15 +24,15 @@ import app.parabole.shared.SourcesViewModel
 import app.parabole.tv.ui.player.engineLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 class ParaboleApp : Application() {
     val container: AppContainer by lazy { AppContainer(this) }
@@ -61,6 +61,8 @@ class AppContainer(private val app: Application) {
     /** Engine of the current stream; before any playback, the one the next stream would start with. */
     val activeEngine: StateFlow<PlayerEngineId> = activeFlow.asStateFlow()
     private var resumed = false
+    private var playerJob: Job? = null
+    private val closingPlayers = mutableSetOf<PlayerController>()
 
     /** Current root destination; null until the first sources load picks the start one. */
     var destination: Destination? by mutableStateOf(null)
@@ -75,20 +77,23 @@ class AppContainer(private val app: Application) {
 
     fun play(streamId: Long) {
         lastPlayId = streamId
-        val controller = player ?: newController().also { player = it; trackLastChannel(it); trackEngine(it) }
+        val controller = player ?: newController().also { player = it }
         controller.start(streamId)
     }
 
-    private fun newController() = PlayerController(repo, scope, engines, settings, engineMemory, live::neighbor) {
-        app.getString(R.string.engine_switched, app.getString(engineLabel(it)))
-    }
-
-    private fun trackEngine(controller: PlayerController) = scope.launch {
-        controller.engine.filterNotNull().collect { activeFlow.value = it.id }
-    }
-
-    private fun trackLastChannel(controller: PlayerController) = scope.launch {
-        controller.driver.ui.map { it.streamId.takeIf { _ -> it.isLive } }.distinctUntilChanged().collect { id -> if (id != null) settings.lastChannel = id }
+    private fun newController(): PlayerController {
+        val job = SupervisorJob(scope.coroutineContext[Job]).also { playerJob = it }
+        val playback = CoroutineScope(scope.coroutineContext + job)
+        val controller = PlayerController(repo, playback, engines, settings, engineMemory, live::neighbor) {
+            app.getString(R.string.engine_switched, app.getString(engineLabel(it)))
+        }
+        playback.launch {
+            controller.engine.filterNotNull().collect { activeFlow.value = it.id }
+        }
+        playback.launch {
+            controller.driver.ui.map { it.streamId.takeIf { _ -> it.isLive } }.distinctUntilChanged().collect { id -> if (id != null) settings.lastChannel = id }
+        }
+        return controller
     }
 
     init {
@@ -106,9 +111,25 @@ class AppContainer(private val app: Application) {
     }
 
     fun closePlayer() {
-        val controller = player ?: return
+        val controller = detachPlayer() ?: return
+        scope.launch { releasePlayer(controller) }
+    }
+
+    private fun detachPlayer(): PlayerController? {
+        val controller = player ?: return null
+        playerJob?.cancel()
+        playerJob = null
+        closingPlayers += controller
         player = null
-        scope.launch { controller.release() }
+        return controller
+    }
+
+    private suspend fun releasePlayer(controller: PlayerController) {
+        try {
+            controller.release()
+        } finally {
+            closingPlayers -= controller
+        }
     }
 
     fun onBackground() = quietly { it.onBackground() }
@@ -125,8 +146,9 @@ class AppContainer(private val app: Application) {
 
     /** Sessions first (final position save), then the core. Blocks the caller briefly. */
     suspend fun shutdown() {
-        player?.let { withTimeoutOrNull(2_000) { it.release() } }
-        player = null
+        detachPlayer()
+        // A close may still be waiting to resume on Main, which the activity is blocking here.
+        closingPlayers.toList().forEach { releasePlayer(it) }
         host.close()
     }
 }

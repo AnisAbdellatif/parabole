@@ -2,7 +2,10 @@ package app.parabole.shared
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import uniffi.parabole_ffi.CoreEvent
 import uniffi.parabole_ffi.Directive
 import uniffi.parabole_ffi.PlayRequestItem
@@ -58,7 +62,7 @@ data class PlayerUiState(
 class PlaybackDriver(
     private val repo: CoreRepository,
     private val port: PlayerPort,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val neighbor: (current: Long, delta: Int) -> Long? = { _, _ -> null },
     private val tickMs: Long = 1000,
     private val zapPollMs: Long = 500,
@@ -72,6 +76,8 @@ class PlaybackDriver(
     private val screenOn = MutableStateFlow(false)
     val keepScreenOn: StateFlow<Boolean> = screenOn.asStateFlow()
 
+    private val lifetime = SupervisorJob(scope.coroutineContext[Job])
+    private val scope = CoroutineScope(scope.coroutineContext + lifetime)
     private val tickLock = Mutex()
     @Volatile
     private var session: PlaySession? = null
@@ -80,7 +86,7 @@ class PlaybackDriver(
     private var autoNextJob: Job? = null
 
     init {
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { repo.events.collect { onEvent(it) } }
+        this.scope.launch(start = CoroutineStart.UNDISPATCHED) { repo.events.collect { onEvent(it) } }
     }
 
     fun toast(text: String) {
@@ -89,6 +95,7 @@ class PlaybackDriver(
 
     /** Asks the core to resolve [streamId]; the session arrives as `PlayReady`. */
     fun start(streamId: Long) {
+        if (!lifetime.isActive) return
         mutable.update { it.copy(status = PlayStatus.REQUESTING, error = null, gaveUp = null) }
         scope.launch { request { repo.play(streamId) } }
     }
@@ -110,11 +117,10 @@ class PlaybackDriver(
     }
 
     private suspend fun attach(next: PlaySession) {
-        val old = session
-        session = next
         tickJob?.cancel()
         autoNextJob?.cancel()
-        old?.let { repo.call { _ -> it.shutdown() } }
+        session?.let { repo.call { _ -> it.shutdown() } }
+        session = next
         val req = repo.call { next.request() }
         val id = request { repo.call { next.streamId() } }
         progressFlow.value = Progress()
@@ -231,12 +237,12 @@ class PlaybackDriver(
 
     /** Closes the session first (final position save). Idempotent. */
     suspend fun release() {
-        tickJob?.cancel()
-        zapJob?.cancel()
-        autoNextJob?.cancel()
-        val s = session
-        session = null
-        if (s != null) runCatching { repo.call { _ -> s.shutdown() } }
+        lifetime.cancel()
+        session?.let { s ->
+            // Keep the handle until shutdown finishes so activity teardown can finish a pending close.
+            runCatching { withContext(NonCancellable) { withContext(Dispatchers.IO) { s.shutdown() } } }
+            session = null
+        }
         mutable.update { it.copy(status = PlayStatus.ENDED) }
     }
 

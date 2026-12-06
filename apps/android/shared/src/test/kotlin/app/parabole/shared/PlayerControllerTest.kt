@@ -2,8 +2,11 @@ package app.parabole.shared
 
 import android.content.Context
 import android.view.View
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -131,6 +134,23 @@ class PlayerControllerTest {
         assertEquals("open MPV a.ts", log.last())
         c.open(req("b.ts"))
         assertEquals("open EXOPLAYER b.ts", log.last())
+    }
+
+    @Test fun cancelledReleaseFreesTheEngineAndPreventsReopen() = withController(PlayerEngineId.AUTO) { c, src, log, _ ->
+        c.open(req("a.ts"))
+        val engine = src.made.getValue(PlayerEngineId.EXOPLAYER)
+        runBlocking {
+            launch {
+                coroutineContext.cancel()
+                c.release()
+            }.join()
+        }
+        assertTrue(engine.released)
+        assertEquals(null, engine.onChange)
+        assertEquals(null, c.engine.value)
+        c.switchEngine()
+        c.open(req("b.ts"))
+        assertEquals(listOf("open EXOPLAYER a.ts"), log.toList())
     }
 
     @Test fun nonNetworkUrlsAreNeverHandedToAnEngine() = withController(PlayerEngineId.AUTO) { c, _, log, _ ->

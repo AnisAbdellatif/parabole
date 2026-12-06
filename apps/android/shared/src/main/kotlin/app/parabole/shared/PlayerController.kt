@@ -45,6 +45,7 @@ class PlayerController(
     private var readyLogged = true
     private var lastLog = ""
     private var blocked = false
+    private var released = false
 
     val driver = PlaybackDriver(repo, this, scope, neighbor)
 
@@ -56,6 +57,7 @@ class PlayerController(
     }
 
     override fun open(request: PlayRequestItem) {
+        if (released) return
         val key = channelKey(request.url)
         if (key != channel) {
             channel = key
@@ -144,7 +146,7 @@ class PlayerController(
     fun switchEngine(reopen: Boolean = true): PlayerEngineId {
         val next = EnginePolicy.cycle(availableEngines, engineFlow.value?.id ?: PlayerEngineId.EXOPLAYER)
         pinned = next
-        if (reopen) {
+        if (reopen && !released) {
             lastRequest?.let { startOn(next, resumeAt(it, engineFlow.value)) }
             engineFlow.value?.let { driver.toast(switchedText(it.id)) }
         }
@@ -197,10 +199,15 @@ class PlayerController(
 
     /** Closes the session first (final position save), then frees the engine. */
     suspend fun release() {
-        driver.release()
+        released = true
         bridge?.cancel()
-        engineFlow.value?.let { it.onChange = null; it.release() }
-        engineFlow.value = null
+        try {
+            driver.release()
+        } finally {
+            val engine = engineFlow.value
+            engineFlow.value = null
+            engine?.let { it.onChange = null; it.release() }
+        }
     }
 }
 

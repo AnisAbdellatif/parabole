@@ -1,5 +1,13 @@
 package app.parabole.shared
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -74,12 +82,13 @@ class PlaybackDriverTest {
             d.ui.awaitFirst { it.title == "Channel 1" }
             d.channelStep(1)
             d.ui.awaitFirst { it.title == "Channel 2" }
+            runBlocking { d.release() }
             val shell = driver(t, FakePort()) { _, _ -> ids[9] }
             shell.start(ids[0])
             shell.ui.awaitFirst { it.title == "Channel 1" }
             shell.channelStep(1)
             shell.ui.awaitFirst { it.title == "Channel 10" }
-            runBlocking { d.release(); shell.release() }
+            runBlocking { shell.release() }
         }
     }
 
@@ -127,6 +136,50 @@ class PlaybackDriverTest {
             assertEquals(PlayStatus.ENDED, d.ui.value.status)
             t.core.shutdown()
             t.core.shutdown()
+        }
+    }
+
+    @Test
+    fun releaseSavesPositionAndUnsubscribesBeforeAnotherDriverPlays() {
+        TestCore().use { t ->
+            val src = t.addFixtureSource()
+            val movie = t.movieId(src)
+            val subscribers = MutableStateFlow(0)
+            val events = t.bus.events.onSubscription { subscribers.update { it + 1 } }
+                .onCompletion { subscribers.update { it - 1 } }
+            val repo = CoreRepository({ t.core }, events)
+            val first = FakePort()
+            val second = FakePort()
+            val d = PlaybackDriver(repo, first, t.mainScope, tickMs = 60_000)
+            assertEquals(1, subscribers.value)
+            first.next = rep(PlayerState.Playing, 42.0, 100.0)
+            val main = t.mainScope.coroutineContext.minusKey(Job)
+            runBlocking(main) { d.start(movie) }
+            d.ui.awaitFirst { it.status == PlayStatus.ACTIVE }
+            runBlocking(main) { d.tickNow() }
+            d.progress.awaitFirst { it.positionS == 42.0 }
+
+            runBlocking(main) {
+                val close = launch(start = CoroutineStart.UNDISPATCHED) {
+                    coroutineContext.cancel()
+                    d.release()
+                }
+                // Match finishing the activity while the close continuation still needs Main.
+                runBlocking { d.release() }
+                close.join()
+                assertEquals(0, subscribers.value)
+            }
+            assertEquals(PlayStatus.ENDED, d.ui.value.status)
+            t.waitFor { t.core.continueWatching(10).any { it.id == movie && it.progress == 0.42f } }
+
+            val next = PlaybackDriver(repo, second, t.mainScope)
+            assertEquals(1, subscribers.value)
+            runBlocking(main) { next.start(t.liveIds(src)[0]) }
+            t.waitFor { second.opened.isNotEmpty() }
+            assertEquals(listOf("Channel 1"), second.opened.toList())
+            assertEquals(listOf("Film One"), first.opened.toList())
+            runBlocking(main) { next.release() }
+            assertEquals(0, subscribers.value)
         }
     }
 
