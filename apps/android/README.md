@@ -74,7 +74,7 @@ Distribution: an APK that contains libmpv is GPL-3 as a whole; the Parabole repo
     ./gradlew :tv:assembleDebug -Pminify                               # R8 on, to exercise the keep rules
 The FFmpeg AAR is not committed: run `scripts/build-media3-ffmpeg.sh` once (needs NDK r30 under `~/Android/Sdk/ndk`, git, make; output in `.local/media3-ffmpeg/`, ~2.4 MB). Without it the build warns and leaves FFmpeg out.
 
-### APK size (release, unsigned, R8 off, MB)
+### Historical APK sizes (unsigned release before R8 was enabled, MiB)
 | Build | arm64-v8a | armeabi-v7a | x86_64 |
 |---|---|---|---|
 | lean (ExoPlayer only) | 18.0 | 15.9 | 18.6 |
@@ -92,7 +92,7 @@ Guide: 3 h window, Earlier/Later buttons shift it (max 24 h); programmes narrowe
 Debug builds prefer software video decoders (the emulator's goldfish H.264 codec fails on the first buffer); release builds do not.
 
 ## Rules
-Request URLs carry Xtream credentials: never log, display or report them. Release builds keep Media3 logging off. R8 is off by default; `-Pminify` turns it on and the keep rules (uniffi, JNA, mpv, libVLC, FFmpeg JNI, engine providers) were exercised on an emulator with all four engines. Engines never log or show stream URLs: native log output (mpv, libVLC is silenced) is scrubbed of `https?://\S+` and limited to WARN+.
+Request URLs carry Xtream credentials: never log, display or report them. Release builds keep Media3 logging off and use optimized R8 by default. Debug builds only use R8 with `-Pminify`. The keep rules (UniFFI, JNA, mpv, libVLC, FFmpeg JNI, engine providers) were previously exercised on an emulator with all four engines. Engines never log or show stream URLs: native log output (mpv, libVLC is silenced) is scrubbed of `https?://\S+` and limited to WARN+.
 
 ## Engine test matrix (emulator `parabole-tv`, arm64, software decoders)
 Fixtures: `scripts/make-engine-fixtures.sh <dir>` (60 s clips: H.264+AAC/AC3/E-AC3/DTS, two-audio MKV, HLS, MPEG-2+MP2). Each cell: picture + audio device started (`dumpsys audio` shows our AudioTrack `started`).

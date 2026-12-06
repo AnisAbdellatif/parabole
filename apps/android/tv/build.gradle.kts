@@ -53,15 +53,13 @@ android {
         }
     }
 
-    // R8 is off by default. `-Pminify` turns it on for debug and release alike, to exercise the keep rules on a device.
-    val minify = providers.gradleProperty("minify").isPresent
     buildTypes {
         debug {
-            isMinifyEnabled = minify
+            isMinifyEnabled = providers.gradleProperty("minify").isPresent
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
-            isMinifyEnabled = minify
+            isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
