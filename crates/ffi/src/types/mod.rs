@@ -6,7 +6,7 @@ mod settings;
 mod source;
 mod stream;
 
-pub use epg::{GridBlock, GridRow, GridTick, GuidePage, NowNextItem, ProgrammeItem};
+pub use epg::{EpgSlotItem, GridBlock, GridRow, GridTick, GuidePage, NowNextItem, ProgrammeItem};
 pub use info::{EpisodeItem, InfoItem, SeasonItem};
 pub use media::{CategoryItem, MediaKind, ProfileItem};
 pub use play::{

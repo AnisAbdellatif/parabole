@@ -1,7 +1,7 @@
 //! EPG queries on `ParaboleCore`: now/next, guide grid page and per-channel schedule.
 use crate::core::ParaboleCore;
 use crate::error::CoreError;
-use crate::types::{GridRow, GridTick, GuidePage, NowNextItem, ProgrammeItem};
+use crate::types::{EpgSlotItem, GridRow, GridTick, GuidePage, NowNextItem, ProgrammeItem};
 use parabole_core::epg::Window;
 use parabole_core::epg::format::now_secs;
 use parabole_core::epg::grid;
@@ -24,6 +24,36 @@ impl ParaboleCore {
                         stream,
                         now: nn.map(|n| n.now.title.clone()),
                         next: nn.and_then(|n| n.next.as_ref().map(|p| p.title.clone())),
+                    }
+                })
+                .collect())
+        })
+    }
+
+    /// Returns one slot per requested stream, including streams without guide data.
+    pub fn epg_slots(&self, stream_ids: Vec<i64>, now: i64) -> Result<Vec<EpgSlotItem>, CoreError> {
+        if stream_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.with_core(|c| {
+            let map = c.db.epg_slots(&stream_ids, now)?;
+            let horizon = now.saturating_add(12 * 3600);
+            Ok(stream_ids
+                .into_iter()
+                .map(|stream| {
+                    let slot = map.get(&stream).cloned().unwrap_or_default();
+                    let next_start = slot.next_start.filter(|&start| start < horizon);
+                    // Beyond the old schedule window, only the title fallback was shown.
+                    let next_title = if next_start.is_some() || slot.current.is_some() {
+                        slot.next_title
+                    } else {
+                        None
+                    };
+                    EpgSlotItem {
+                        stream,
+                        current: slot.current.map(Into::into),
+                        next_title,
+                        next_start,
                     }
                 })
                 .collect())

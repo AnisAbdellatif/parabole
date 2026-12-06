@@ -62,10 +62,19 @@ class CoreRepository(
     suspend fun recent(limit: Long): List<StreamItem> = call { it.recent(MediaKind.LIVE, limit) }
     suspend fun continueWatching(limit: Long): List<StreamItem> = call { it.continueWatching(limit) }
     suspend fun search(query: String, seq: Long) = call { it.search(query, seq.toULong()) }
-    /** Titles from `nowNext` joined with the schedule around now for each id: one core round trip. */
     suspend fun epgSlots(ids: List<Long>, now: Long): Map<Long, EpgSlot> = call { core ->
-        val titles = core.nowNext(ids).associateBy { it.stream }
-        ids.associateWith { id -> slotFrom(titles[id], core.schedule(id, now - 6 * 3600, now + 12 * 3600), now) }
+        core.epgSlots(ids, now).associate { slot ->
+            val current = slot.current
+            slot.stream to EpgSlot(
+                nowTitle = current?.title,
+                nowStart = current?.start,
+                nowEnd = current?.end,
+                nextTitle = slot.nextTitle,
+                nextStart = slot.nextStart,
+                description = current?.description?.takeIf { it.isNotBlank() },
+                fetchedAt = now,
+            )
+        }
     }
     suspend fun guidePage(source: Long, category: String, page: Long, laterHours: Long): GuidePage = call { it.guidePage(source, category, page, laterHours) }
     suspend fun setFavorite(streamId: Long, on: Boolean) = call { it.setFavorite(streamId, on) }

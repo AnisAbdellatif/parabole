@@ -69,6 +69,14 @@ pub struct NowNextItem {
     pub next: Option<String>,
 }
 
+#[derive(uniffi::Record, Debug, Clone, PartialEq, Eq)]
+pub struct EpgSlotItem {
+    pub stream: i64,
+    pub current: Option<ProgrammeItem>,
+    pub next_title: Option<String>,
+    pub next_start: Option<i64>,
+}
+
 #[derive(uniffi::Record, Debug, Clone, PartialEq)]
 pub struct GuidePage {
     pub rows: Vec<GridRow>,

@@ -176,6 +176,13 @@ pub struct NowNext {
     pub next: Option<Programme>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EpgSlot {
+    pub current: Option<Programme>,
+    pub next_title: Option<String>,
+    pub next_start: Option<i64>,
+}
+
 /// Everything a refresh produces. Vec order is the provider order.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParsedPlaylist {

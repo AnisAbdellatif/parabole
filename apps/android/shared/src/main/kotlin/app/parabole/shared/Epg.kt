@@ -1,8 +1,6 @@
 package app.parabole.shared
 
 import java.util.Collections
-import uniffi.parabole_ffi.NowNextItem
-import uniffi.parabole_ffi.ProgrammeItem
 
 private const val REFETCH_S = 300L
 
@@ -25,23 +23,6 @@ data class EpgSlot(
 
     /** Re-fetch when the airing programme ended or the answer is older than five minutes. */
     fun stale(now: Long): Boolean = fetchedAt + REFETCH_S < now || (nowEnd != null && nowEnd <= now)
-}
-
-/** Joins a `nowNext` titles row with the schedule around now: the airing programme and the one after it. */
-fun slotFrom(nn: NowNextItem?, schedule: List<ProgrammeItem>, now: Long): EpgSlot {
-    val sorted = schedule.sortedBy { it.start }
-    val current = sorted.lastOrNull { it.start <= now && now < it.end }
-    val after = current?.end ?: now
-    val next = sorted.firstOrNull { it.start >= after }
-    return EpgSlot(
-        nowTitle = current?.title ?: nn?.now,
-        nowStart = current?.start,
-        nowEnd = current?.end,
-        nextTitle = next?.title ?: nn?.next,
-        nextStart = next?.start,
-        description = current?.description?.takeIf { it.isNotBlank() },
-        fetchedAt = now,
-    )
 }
 
 /** Remembers slots per stream id and says which of the asked ids need a fresh fetch. */

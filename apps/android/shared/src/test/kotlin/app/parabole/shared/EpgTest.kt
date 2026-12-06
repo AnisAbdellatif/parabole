@@ -1,5 +1,11 @@
 package app.parabole.shared
 
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,36 +13,52 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.parabole_ffi.CategoryItem
-import uniffi.parabole_ffi.NowNextItem
-import uniffi.parabole_ffi.ProgrammeItem
+import uniffi.parabole_ffi.SourceDraft
+import uniffi.parabole_ffi.SourceKindItem
 
 class EpgTest {
-    private fun p(title: String, s: Long, e: Long, d: String? = null) = ProgrammeItem(title, s, e, d)
-
     @Test
-    fun slotPicksAiringAndNextProgramme() {
-        val sched = listOf(p("B", 2000, 3000), p("A", 1000, 2000, "about A"), p("C", 3000, 4000))
-        val slot = slotFrom(null, sched, 1500)
-        assertEquals("A", slot.nowTitle)
-        assertEquals("B", slot.nextTitle)
-        assertEquals(2000L, slot.nextStart)
-        assertEquals("about A", slot.description)
-        assertEquals(0.5f, slot.progress(1500)!!, 0.001f)
+    fun progressNeedsCurrentProgrammeTimes() {
+        assertEquals(0.5f, EpgSlot(nowStart = 1000, nowEnd = 2000).progress(1500)!!, 0.001f)
+        assertNull(EpgSlot(nextTitle = "Later show").progress(1500))
     }
 
     @Test
-    fun slotFallsBackToTitlesFromNowNextWhenScheduleIsEmpty() {
-        val slot = slotFrom(NowNextItem(1, "Live show", "Later show"), emptyList(), 100)
-        assertEquals("Live show", slot.nowTitle)
-        assertEquals("Later show", slot.nextTitle)
-        assertNull(slot.progress(100))
-    }
-
-    @Test
-    fun gapBeforeNextProgrammeLeavesNowEmpty() {
-        val slot = slotFrom(null, listOf(p("Late", 5000, 6000)), 100)
-        assertNull(slot.nowTitle)
-        assertEquals("Late", slot.nextTitle)
+    fun repositoryMapsProgrammesAndNegativeEntriesFromNativeBatch() = runBlocking {
+        val now = Instant.now().epochSecond
+        val xmlTime = DateTimeFormatter.ofPattern("uuuuMMddHHmmss Z").withZone(ZoneOffset.UTC)
+        fun time(offset: Long) = xmlTime.format(Instant.ofEpochSecond(now + offset))
+        val xml = """
+            <tv>
+              <channel id="ch1"><display-name>Channel 1</display-name></channel>
+              <programme channel="ch1" start="${time(-600)}" stop="${time(600)}"><title>A</title><desc>About A</desc></programme>
+              <programme channel="ch1" start="${time(600)}" stop="${time(1200)}"><title>B</title></programme>
+            </tv>
+        """.trimIndent().toByteArray()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/guide.xml") { exchange ->
+            exchange.sendResponseHeaders(200, xml.size.toLong())
+            exchange.responseBody.use { it.write(xml) }
+        }
+        server.start()
+        try {
+            TestCore().use { t ->
+                val list = t.fixtureM3u()
+                list.writeText(list.readText()
+                    .replaceFirst("#EXTM3U", "#EXTM3U url-tvg=\"http://127.0.0.1:${server.address.port}/guide.xml\"")
+                    .replaceFirst("tvg-id=\"c1\"", "tvg-id=\"ch1\""))
+                val source = t.core.addSource(SourceDraft("Fixture", SourceKindItem.M3U_FILE, list.absolutePath, "", "", null))
+                t.waitFor { t.core.sources().any { it.id == source && it.refreshedAgo != null && !it.refreshing } }
+                val (first, second) = t.liveIds(source)
+                t.waitFor { t.core.nowNext(listOf(first)).single().now == "A" }
+                assertEquals(
+                    mapOf(first to EpgSlot("A", now - 600, now + 600, "B", now + 600, "About A", now), second to EpgSlot(fetchedAt = now)),
+                    t.repo.epgSlots(listOf(first, second), now),
+                )
+            }
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test
@@ -44,7 +66,7 @@ class EpgTest {
         var now = 1000L
         val cache = EpgCache { now }
         assertEquals(listOf(1L, 2L), cache.missing(listOf(1, 2)))
-        cache.put(mapOf(1L to slotFrom(null, listOf(p("A", 900, 1100)), now), 2L to EpgSlot(fetchedAt = now)))
+        cache.put(mapOf(1L to EpgSlot(nowEnd = 1100, fetchedAt = now), 2L to EpgSlot(fetchedAt = now)))
         assertEquals(emptyList<Long>(), cache.missing(listOf(1, 2)))
         now = 1150
         assertEquals(listOf(1L), cache.missing(listOf(1, 2)))

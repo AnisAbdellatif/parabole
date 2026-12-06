@@ -53,6 +53,53 @@ impl Db {
         Ok(out)
     }
 
+    /// Latest airing programme and first non-overlapping successor per stream with guide data.
+    pub fn epg_slots(&self, stream_ids: &[i64], now: i64) -> Result<HashMap<i64, EpgSlot>> {
+        let mut out = HashMap::new();
+        for chunk in stream_ids.chunks(500) {
+            let marks = vec!["?"; chunk.len()].join(",");
+            // The programme primary key supports both ordered seeks without sorting.
+            let mut stmt = self.conn.prepare(&format!(
+                "SELECT e.stream_id, c.channel, c.start, c.stop, c.title, c.descr, n.title, n.start
+                 FROM stream_epg e
+                 JOIN epg_guides g ON g.id = e.guide_id AND g.enabled = 1
+                 LEFT JOIN epg_programmes c ON c.guide_id = e.guide_id AND c.channel = e.channel
+                   AND c.start = (
+                     SELECT p.start FROM epg_programmes p
+                     WHERE p.guide_id = e.guide_id AND p.channel = e.channel
+                       AND p.start <= ?1 AND p.stop > ?1
+                     ORDER BY p.start DESC LIMIT 1
+                   )
+                 LEFT JOIN epg_programmes n ON n.guide_id = e.guide_id AND n.channel = e.channel
+                   AND n.start = (
+                     SELECT p.start FROM epg_programmes p
+                     WHERE p.guide_id = e.guide_id AND p.channel = e.channel
+                       AND p.start >= COALESCE(c.stop, ?1)
+                     ORDER BY p.start LIMIT 1
+                   )
+                 WHERE e.stream_id IN ({marks}) AND (c.start IS NOT NULL OR n.start IS NOT NULL)"
+            ))?;
+            let params = std::iter::once(now).chain(chunk.iter().copied());
+            let mut rows = stmt.query(rusqlite::params_from_iter(params))?;
+            while let Some(r) = rows.next()? {
+                let current = if r.get::<_, Option<i64>>(2)?.is_some() {
+                    Some(programme(r, 1)?)
+                } else {
+                    None
+                };
+                out.insert(
+                    r.get(0)?,
+                    EpgSlot {
+                        current,
+                        next_title: r.get(6)?,
+                        next_start: r.get(7)?,
+                    },
+                );
+            }
+        }
+        Ok(out)
+    }
+
     /// Programmes of one stream overlapping [from, to), by start time.
     pub fn epg_schedule(&self, stream_id: i64, from: i64, to: i64) -> Result<Vec<Programme>> {
         let mut stmt = self.conn.prepare(
