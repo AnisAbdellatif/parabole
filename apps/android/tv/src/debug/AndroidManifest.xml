@@ -16,6 +16,10 @@
             <intent-filter>
                 <action android:name="app.parabole.tv.DEBUG_SET_ENGINE" />
                 <action android:name="app.parabole.tv.DEBUG_FORCE_EXO_FAIL" />
+            <action android:name="app.parabole.tv.DEBUG_PLAY" />
+            <action android:name="app.parabole.tv.DEBUG_STATUS" />
+            <action android:name="app.parabole.tv.DEBUG_AUDIO" />
+            <action android:name="app.parabole.tv.DEBUG_SWITCH" />
             </intent-filter>
         </receiver>
     </application>

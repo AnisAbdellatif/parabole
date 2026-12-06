@@ -7,3 +7,5 @@
 -keep class androidx.media3.decoder.ffmpeg.** { *; }
 -keep class app.parabole.player.mpv.MpvProvider { *; }
 -keep class app.parabole.player.vlc.VlcProvider { *; }
+# JNA references desktop AWT classes that Android does not have.
+-dontwarn java.awt.**

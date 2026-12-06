@@ -59,6 +59,8 @@ class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) 
     @Volatile private var paused = false
     @Volatile private var ended = false
     @Volatile private var bufferPct = 0f
+    @Volatile private var voutSeen = false
+    @Volatile private var playingAt = 0L
     @Volatile private var error: String? = null
     @Volatile private var videoCodec: String? = null
     @Volatile private var width = 0
@@ -70,13 +72,16 @@ class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) 
     init {
         player.setEventListener { event ->
             when (event.type) {
-                MediaPlayer.Event.Playing -> { playing = true; paused = false; readTracks() }
+                MediaPlayer.Event.Playing -> {
+                    if (!playing) { playingAt = System.nanoTime(); main.postDelayed({ refresh() }, AUDIO_ONLY_MS + 100) }
+                    playing = true; paused = false; readTracks()
+                }
                 MediaPlayer.Event.Paused -> paused = true
                 MediaPlayer.Event.Stopped -> playing = false
                 MediaPlayer.Event.EndReached -> ended = true
                 MediaPlayer.Event.EncounteredError -> { error = "ERROR_CODE_VLC_PLAYBACK"; failureKind = FailureKind.OTHER }
                 MediaPlayer.Event.Buffering -> bufferPct = event.buffering
-                MediaPlayer.Event.Vout -> readVideo()
+                MediaPlayer.Event.Vout -> { voutSeen = true; readVideo() }
                 MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESSelected -> readTracks()
             }
             refresh()
@@ -89,6 +94,7 @@ class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) 
         paused = false
         ended = false
         bufferPct = 0f
+        voutSeen = false
         error = null
         failureKind = null
         width = 0
@@ -138,7 +144,7 @@ class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) 
     override fun report(): TickReport = EngineSnapshot(
         phase = when {
             ended -> Phase.ENDED
-            !playing || bufferPct < 100f -> Phase.LOADING
+            !ready() -> Phase.LOADING
             else -> Phase.READY
         },
         paused = paused,
@@ -197,38 +203,63 @@ class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) 
         qualityFlow.value = qualityLabel(width, height)
     }
 
+    // libVLC's media track list stays incomplete for live TS (no parse), so ids and names come from the player.
     private fun readTracks() {
         if (released) return
-        val media = player.media ?: return
+        val media = player.media
         try {
+            val meta = HashMap<Int, IMedia.Track>()
+            if (media != null) for (i in 0 until media.trackCount) media.getTrack(i)?.let { meta[it.id] = it }
             val out = ArrayList<EngineTrack>()
             val audioSelected = player.audioTrack
             val subSelected = player.spuTrack
-            for (i in 0 until media.trackCount) {
-                val t = media.getTrack(i)
-                when (t.type) {
-                    IMedia.Track.Type.Audio -> {
-                        out += EngineTrack(TrackKindItem.AUDIO, t.id.toLong(), t.language, t.description, t.id == audioSelected)
-                        if (t.id == audioSelected && t is IMedia.AudioTrack) { audioCodec = t.codec; channels = t.channels }
-                    }
-                    IMedia.Track.Type.Text -> out += EngineTrack(TrackKindItem.SUB, t.id.toLong(), t.language, t.description, t.id == subSelected)
+            player.audioTracks?.filter { it.id >= 0 }?.forEach {
+                val m = meta[it.id]
+                out += EngineTrack(TrackKindItem.AUDIO, it.id.toLong(), m?.language, it.name, it.id == audioSelected)
+                if (it.id == audioSelected) {
+                    (m as? IMedia.AudioTrack)?.let { a -> channels = a.channels }
+                    audioCodec = m?.originalCodec?.let(::codecName)
                 }
+            }
+            player.spuTracks?.filter { it.id >= 0 }?.forEach {
+                out += EngineTrack(TrackKindItem.SUB, it.id.toLong(), meta[it.id]?.language, it.name, it.id == subSelected)
             }
             synchronized(lock) { tracks = trackMap.items(out) }
             readVideo()
         } finally {
-            media.release()
+            media?.release()
         }
     }
 
+    // libVLC hands back a fourcc or a description ("DTS Audio", "MPEG AAC Audio"), depending on the demuxer.
+    private fun codecName(raw: String): String {
+        val c = raw.trim().lowercase()
+        return when {
+            "e-ac" in c || c == "eac3" -> "eac3"
+            "ac-3" in c || "a/52" in c || c == "a52" || "ac3" in c -> "ac3"
+            "aac" in c || c == "mp4a" -> "aac"
+            "dts" in c || c == "dtsh" -> "dts"
+            "truehd" in c || "mlp" in c || c == "trhd" -> "truehd"
+            "layer 2" in c || "layer ii" in c -> "mp2"
+            "layer 3" in c || "mp3" in c -> "mp3"
+            c == "mpga" -> "mpeg"
+            else -> c
+        }
+    }
+
+    // Playing fires before the first picture; without a video output (radio) wait a moment instead of spinning forever.
+    private fun ready() = playing && bufferPct >= 100f && (voutSeen || (System.nanoTime() - playingAt) / 1_000_000 > AUDIO_ONLY_MS)
+
     private fun refresh() {
-        bufferingFlow.value = !ended && (!playing || bufferPct < 100f)
+        bufferingFlow.value = !ended && !ready()
         main.post { onChange?.invoke() }
     }
 
     private fun clean(s: String) = s.replace('\r', ' ').replace('\n', ' ')
 
     private companion object {
+        const val AUDIO_ONLY_MS = 3_000L
+
         fun options(weak: Boolean, emulator: Boolean): ArrayList<String> = arrayListOf("--quiet", "--audio-time-stretch").apply {
             if (emulator) add("--avcodec-hw=none")
             if (weak) {
