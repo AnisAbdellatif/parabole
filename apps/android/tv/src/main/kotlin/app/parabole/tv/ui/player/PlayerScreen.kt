@@ -134,7 +134,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Overlays(container: AppC
     val speed by controller.speed.collectAsState()
     val engine by controller.engine.collectAsState()
     val item = live.channels.firstOrNull { it.id == ui.streamId }
-    val number = live.channels.indexOfFirst { it.id == ui.streamId }.takeIf { it >= 0 }?.plus(1)
+    val number = live.channels.indexOfFirst { it.id == ui.streamId }.takeIf { it >= 0 }?.let(live::channelNumber)
     val bottom = Modifier.align(Alignment.BottomCenter)
     AnimatedVisibility(overlay == Overlay.INFO, bottom, enter = fadeIn(Fade) + slideInVertically(tween(200)) { it / 3 }, exit = fadeOut(Fade) + slideOutVertically(tween(150)) { it / 3 }) {
         InfoBar(controller, ui, item, number, ui.streamId?.let { live.epg[it] })

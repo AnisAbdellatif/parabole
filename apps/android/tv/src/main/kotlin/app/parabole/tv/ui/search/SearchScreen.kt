@@ -91,7 +91,7 @@ fun SearchScreen(container: AppContainer) {
                 state.error != null -> ErrorState(state.error!!, onRetry = { vm.onQuery(state.query) })
                 state.rows.isNotEmpty() -> LazyColumn(Modifier.focusRequester(results).focusRestorer(), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
                     itemsIndexed(state.rows, key = { _, it -> it.id }) { i, item ->
-                        ChannelRowItem(i + 1, item, null, nowS, false, onClick = { container.play(item.id) }, onLongClick = {}, onFocus = {}, compact = true)
+                        ChannelRowItem(i + 1L, item, null, nowS, false, onClick = { container.play(item.id) }, onLongClick = {}, onFocus = {}, compact = true)
                     }
                 }
                 state.searching -> SkeletonRows(5, 68.dp, Modifier.padding(6.dp))

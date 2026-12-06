@@ -31,10 +31,10 @@ class TestCore : AutoCloseable {
     val repo = CoreRepository({ core }, bus.events, Dispatchers.IO)
 
     /** 130 "News" channels (1-130), 20 "Sports" channels (131-150) and one movie. */
-    fun fixtureM3u(): File {
+    fun fixtureM3u(news: Int = 130): File {
         val sb = StringBuilder("#EXTM3U\n")
-        for (n in 1..150) {
-            val group = if (n <= 130) "News" else "Sports"
+        for (n in 1..(news + 20)) {
+            val group = if (n <= news) "News" else "Sports"
             sb.append("#EXTINF:-1 tvg-id=\"c$n\" tvg-chno=\"$n\" tvg-logo=\"http://127.0.0.1:1/l$n.png\" group-title=\"$group\",Channel $n\n")
             sb.append("http://127.0.0.1:18099/live/c$n.m3u8\n")
         }
@@ -43,8 +43,8 @@ class TestCore : AutoCloseable {
     }
 
     /** Adds the fixture as a file source and waits for its first refresh. */
-    fun addFixtureSource(): Long {
-        val id = core.addSource(SourceDraft("Fixture", SourceKindItem.M3U_FILE, fixtureM3u().absolutePath, "", "", null))
+    fun addFixtureSource(news: Int = 130): Long {
+        val id = core.addSource(SourceDraft("Fixture", SourceKindItem.M3U_FILE, fixtureM3u(news).absolutePath, "", "", null))
         waitFor { core.sources().any { it.id == id && it.refreshedAgo != null && !it.refreshing } }
         return id
     }

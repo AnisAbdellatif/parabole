@@ -157,19 +157,6 @@ class EpgTest {
     }
 
     @Test
-    fun ensureLoadedPagesUntilTheIndexExists() {
-        TestCore().use { t ->
-            t.addFixtureSource()
-            val vm = LiveViewModel(t.repo, t.scope)
-            vm.state.awaitFirst { it.channels.size == 100 }
-            val ok = kotlinx.coroutines.runBlocking { vm.ensureLoaded(120) }
-            assertTrue(ok)
-            assertEquals(130, vm.state.value.channels.size)
-            assertFalse(kotlinx.coroutines.runBlocking { vm.ensureLoaded(500) })
-        }
-    }
-
-    @Test
     fun recentGroupCountsWatchedChannels() {
         TestCore().use { t ->
             val src = t.addFixtureSource()

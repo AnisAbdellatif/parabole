@@ -31,7 +31,7 @@ class FakePort : PlayerPort {
 private fun rep(state: PlayerState, pos: Double = 5.0, dur: Double? = null) = TickReport(pos, dur, state, null)
 
 class PlaybackDriverTest {
-    private fun driver(t: TestCore, port: FakePort, neighbor: (Long, Int) -> Long? = { _, _ -> null }) =
+    private fun driver(t: TestCore, port: FakePort, neighbor: suspend (Long, Int) -> Long? = { _, _ -> null }) =
         PlaybackDriver(t.repo, port, t.mainScope, neighbor, tickMs = 50, zapPollMs = 100)
 
     @Test
