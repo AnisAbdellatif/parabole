@@ -168,6 +168,11 @@ impl Video {
 
     /// Drops the render context first, then the GL objects.
     fn release(mut self) {
+        // libmpv2 frees the callback closure before `mpv_render_context_free`, while the vo thread may
+        // still call it: swap in a zero-sized closure (nothing to free) first.
+        if let Some(r) = self.render.as_mut() {
+            r.set_update_callback(|| {});
+        }
         drop(self.render.take());
         // SAFETY: GL context current during teardown.
         unsafe {
