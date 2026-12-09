@@ -231,6 +231,11 @@ pub fn install(
                             old.release();
                         }
                         video = Video::new(gl, mpv, *get_proc_address, weak.clone());
+                        if video.is_some() {
+                            // freeing the render context shut mpv's video output down: re-enable it
+                            let _ = mpv.set_property("vid", "no");
+                            let _ = mpv.set_property("vid", "auto");
+                        }
                         api.set_frame(slint::Image::default());
                     }
                     env = now;
