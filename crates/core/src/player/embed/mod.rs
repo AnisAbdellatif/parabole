@@ -8,14 +8,17 @@ mod probe;
 mod stats;
 
 pub use self::core::MpvCore;
-pub use self::probe::{apply_choice, probe};
+pub use self::probe::{apply_choice, probe, probe_with_metrics};
 
 use super::live::STREAM_RECONNECT_OPTS;
 
 /// Options set once at init; headers and low-latency options are per file (see `commands`).
-const INIT_OPTIONS: [(&str, &str); 9] = [
+const INIT_OPTIONS: [(&str, &str); 12] = [
     ("vo", "libmpv"),
     ("hwdec", "auto-safe"),
+    ("vd-lavc-dr", "yes"),
+    ("opengl-pbo", "yes"),
+    ("video-timing-offset", "0"),
     ("ytdl", "no"),
     ("input-default-bindings", "no"),
     ("osc", "no"),

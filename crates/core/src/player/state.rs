@@ -44,6 +44,10 @@ pub struct PlayerState {
     pub buffering: bool,
     pub media_title: Option<String>,
     pub tracks: Vec<TrackInfo>,
+    pub video_codec: Option<String>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+    pub channels: Option<i64>,
 }
 
 /// What the owner must react to.
@@ -63,6 +67,10 @@ impl PlayerState {
         self.duration = None;
         self.buffering = false;
         self.tracks.clear();
+        self.video_codec = None;
+        self.width = None;
+        self.height = None;
+        self.channels = None;
     }
 }
 

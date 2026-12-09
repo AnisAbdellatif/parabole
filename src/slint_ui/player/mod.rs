@@ -78,7 +78,7 @@ pub fn connect(win: &AppWindow) {
             let pending = Arc::clone(&wake);
             let _ = slint::invoke_from_event_loop(move || {
                 pending.store(false, Ordering::Release);
-                with_app(playback::tick);
+                with_app(playback::on_mpv_wakeup);
             });
         }
     });

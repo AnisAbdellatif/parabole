@@ -54,9 +54,16 @@ impl MpvCore {
         let edge = self.mpv.get_property::<f64>("demuxer-cache-time").ok();
         match live::go_live_action(cache, edge) {
             live::GoLive::Seek(to) => {
+                // Large paused backlogs jump to the nearest keyframe for zero decode stall.
+                let mode = if cache.is_some_and(|c| c >= 8.0) {
+                    "absolute+keyframes"
+                } else {
+                    "absolute+exact"
+                };
                 self.mpv
-                    .command("seek", &[&to.to_string(), "absolute+exact"])
+                    .command("seek", &[&to.to_string(), mode])
                     .map_err(|e| anyhow!("seek failed: {e}"))?;
+                let _ = self.mpv.set_property("speed", 1.0_f64);
                 self.set_paused(false);
                 Ok(())
             }

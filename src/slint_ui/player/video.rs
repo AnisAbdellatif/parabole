@@ -3,7 +3,9 @@ use super::super::{AppWindow, PlayerApi};
 use super::gl::{Loader, ProcAddress, allocate_storage, create_target, proc_address};
 use glow::{self, HasContext as _};
 use libmpv2::Mpv;
-use libmpv2::render::{OpenGLInitParams, RenderContext, RenderParam, RenderParamApiType};
+use libmpv2::render::{
+    OpenGLInitParams, RenderContext, RenderParam, RenderParamApiType, mpv_render_update,
+};
 use slint::{
     BorrowedOpenGLTextureBuilder, BorrowedOpenGLTextureOrigin, ComponentHandle, GraphicsAPI,
     RenderingState,
@@ -23,6 +25,8 @@ struct Video {
     image_size: (i32, i32),
     /// Bumped per rendered frame; bound in the `.slint` so Slint repaints the `Image` (the texture changes in place).
     ticks: i32,
+    /// True when `frame()` drew into the FBO during `BeforeRendering`; cleared in `AfterRendering` with `report_swap`.
+    rendered_this_pass: bool,
 }
 
 /// GL state mpv's renderer may change and femtovg relies on.
@@ -34,7 +38,7 @@ struct Saved {
     texture: Option<glow::Texture>,
     active_unit: i32,
     viewport: [i32; 4],
-    enabled: Vec<(u32, bool)>,
+    enabled: [bool; TOGGLES.len()],
 }
 
 const TOGGLES: [u32; 5] = [
@@ -69,7 +73,7 @@ impl Saved {
                     .map(glow::NativeTexture),
                 active_unit,
                 viewport,
-                enabled: TOGGLES.iter().map(|&c| (c, gl.is_enabled(c))).collect(),
+                enabled: std::array::from_fn(|i| gl.is_enabled(TOGGLES[i])),
             }
         }
     }
@@ -85,7 +89,7 @@ impl Saved {
             gl.active_texture(self.active_unit as u32);
             let [x, y, w, h] = self.viewport;
             gl.viewport(x, y, w, h);
-            for (cap, on) in self.enabled {
+            for (cap, on) in TOGGLES.into_iter().zip(self.enabled) {
                 if on {
                     gl.enable(cap);
                 } else {
@@ -112,11 +116,13 @@ impl Video {
                 }),
             ])
             .ok()?;
-        let dirty = Arc::new(AtomicBool::new(true));
+        let dirty = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&dirty);
+        // Coalesce redraw requests so rapid mpv updates never pile up closures on the event loop.
         render.set_update_callback(move || {
-            flag.store(true, Ordering::Release);
-            let _ = win.upgrade_in_event_loop(|w| w.window().request_redraw());
+            if !flag.swap(true, Ordering::AcqRel) {
+                let _ = win.upgrade_in_event_loop(|w| w.window().request_redraw());
+            }
         });
         // SAFETY: `Mpv` is boxed in `MpvCore`, which outlives this context (dropped in teardown).
         let render: RenderContext<'static> = unsafe { std::mem::transmute(render) };
@@ -132,16 +138,27 @@ impl Video {
             dirty,
             image_size: (0, 0),
             ticks: 0,
+            rendered_this_pass: false,
         })
     }
 
-    /// Renders a frame when mpv has one (or the pane resized); returns a fresh image on resize.
-    fn frame(&mut self, used: (i32, i32)) -> Option<slint::Image> {
+    /// Renders a frame when mpv has one (or the pane resized); returns `(rendered, optional_new_image)`.
+    fn frame(&mut self, used: (i32, i32)) -> (bool, Option<slint::Image>) {
         let resized = used != self.size;
-        if !resized && !self.dirty.swap(false, Ordering::AcqRel) {
-            return None;
+        let was_dirty = self.dirty.swap(false, Ordering::AcqRel);
+        if !resized && !was_dirty {
+            return (false, None);
         }
-        self.dirty.store(false, Ordering::Release);
+        let has_new_frame = match &self.render {
+            Some(r) if was_dirty => r
+                .update()
+                .map(|flags| (flags & mpv_render_update::Frame) != 0)
+                .unwrap_or(true),
+            _ => false,
+        };
+        if !resized && !has_new_frame {
+            return (false, None);
+        }
         let saved = Saved::capture(&self.gl);
         if resized {
             // SAFETY: GL context current.
@@ -150,20 +167,30 @@ impl Video {
         }
         if let Some(r) = &self.render {
             let _ = r.render::<()>(self.fbo.0.get() as i32, used.0, used.1, true);
+            self.rendered_this_pass = true;
         }
         saved.restore(&self.gl);
         self.ticks = self.ticks.wrapping_add(1);
         if self.image_size == used {
-            return None;
+            return (true, None);
         }
         self.image_size = used;
         let size = [used.0 as u32, used.1 as u32].into();
         // SAFETY: the texture is a live 2D RGBA texture of `used` size owned by this struct.
-        Some(
-            unsafe { BorrowedOpenGLTextureBuilder::new_gl_2d_rgba_texture(self.tex.0, size) }
-                .origin(BorrowedOpenGLTextureOrigin::BottomLeft)
-                .build(),
-        )
+        let img = unsafe { BorrowedOpenGLTextureBuilder::new_gl_2d_rgba_texture(self.tex.0, size) }
+            .origin(BorrowedOpenGLTextureOrigin::BottomLeft)
+            .build();
+        (true, Some(img))
+    }
+
+    /// Informs libmpv right after Slint presents the frame so frame pacing stays locked to vsync.
+    fn report_swap(&mut self) {
+        if self.rendered_this_pass {
+            self.rendered_this_pass = false;
+            if let Some(r) = &self.render {
+                r.report_swap();
+            }
+        }
     }
 
     /// Drops the render context first, then the GL objects.
@@ -240,10 +267,18 @@ pub fn install(
                 };
                 let px = |l: f32| ((l * scale).round() as i32).max(2);
                 let used = (px(api.get_video_w()), px(api.get_video_h()));
-                if let Some(img) = v.frame(used) {
+                let (rendered, img) = v.frame(used);
+                if let Some(img) = img {
                     api.set_frame(img);
                 }
-                api.set_frame_tick(v.ticks);
+                if rendered {
+                    api.set_frame_tick(v.ticks);
+                }
+            }
+            RenderingState::AfterRendering => {
+                if let Some(v) = video.as_mut() {
+                    v.report_swap();
+                }
             }
             RenderingState::RenderingTeardown => {
                 if let Some(v) = video.take() {

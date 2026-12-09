@@ -4,7 +4,7 @@ use crate::player::state::{Notice, PlayerState, parse_tracks};
 use libmpv2::events::{Event, PropertyData};
 use libmpv2::{Format, Mpv, mpv_end_file_reason};
 
-const OBSERVED: [(&str, Format); 8] = [
+const OBSERVED: [(&str, Format); 12] = [
     ("pause", Format::Flag),
     ("time-pos", Format::Double),
     ("duration", Format::Double),
@@ -13,6 +13,10 @@ const OBSERVED: [(&str, Format); 8] = [
     ("paused-for-cache", Format::Flag),
     ("media-title", Format::String),
     ("track-list/count", Format::Int64),
+    ("video-format", Format::String),
+    ("video-params/w", Format::Int64),
+    ("video-params/h", Format::Int64),
+    ("audio-params/channel-count", Format::Int64),
 ];
 
 pub fn observe_all(mpv: &Mpv) -> libmpv2::Result<()> {
@@ -39,6 +43,14 @@ fn apply(state: &mut PlayerState, mpv: &Mpv, name: &str, change: &PropertyData<'
             let json = mpv.get_property::<String>("track-list").unwrap_or_default();
             state.tracks = parse_tracks(&json);
         }
+        ("video-format", Str(v)) => state.video_codec = Some(v.to_string()),
+        ("video-format", None) => state.video_codec = Option::None,
+        ("video-params/w", Int64(v)) => state.width = Some(*v),
+        ("video-params/w", None) => state.width = Option::None,
+        ("video-params/h", Int64(v)) => state.height = Some(*v),
+        ("video-params/h", None) => state.height = Option::None,
+        ("audio-params/channel-count", Int64(v)) => state.channels = Some(*v),
+        ("audio-params/channel-count", None) => state.channels = Option::None,
         _ => {}
     }
 }

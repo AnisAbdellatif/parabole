@@ -2,6 +2,7 @@
 use super::super::state::SlintApp;
 use super::super::{AppWindow, PlayerApi, TrackItem};
 use parabole_core::playback::chrome;
+use parabole_core::playback::probe::PlayerProbe;
 use parabole_core::playback::recovery::external_label;
 use parabole_core::playback::view::{track_rows, view};
 use parabole_core::player::embed;
@@ -27,8 +28,13 @@ fn items(tracks: &[TrackInfo], kind: TrackKind, off: bool) -> Vec<TrackItem> {
         .collect()
 }
 
-/// Pushes everything the pane shows; cheap enough to run on every mpv wakeup and timer tick.
+/// Pushes everything the pane shows; cheap enough to run on timer ticks and state transitions.
 pub fn push(a: &mut SlintApp) {
+    push_with_probe(a, None);
+}
+
+/// Same as `push`, reusing an already-fetched `PlayerProbe` to avoid redundant libmpv property locks.
+pub fn push_with_probe(a: &mut SlintApp, cached_probe: Option<&PlayerProbe>) {
     let Some(w) = a.win.upgrade() else {
         return;
     };
@@ -60,9 +66,16 @@ pub fn push(a: &mut SlintApp) {
     api.set_duration(v.duration);
     api.set_pos_text(v.pos_text.into());
     api.set_dur_text(v.dur_text.into());
-    let probe = embed::probe(core);
-    api.set_tech(chrome::tech_line(&probe).into());
-    api.set_behind(chrome::behind_s(&probe));
+    let owned_probe;
+    let probe = match cached_probe {
+        Some(p) => p,
+        None => {
+            owned_probe = embed::probe_with_metrics(core, false);
+            &owned_probe
+        }
+    };
+    api.set_tech(chrome::tech_line(probe).into());
+    api.set_behind(chrome::behind_s(probe));
     api.set_live_ok_s(ar.settings.live_ok() as f32);
     api.set_tag(v.tag.into());
     api.set_title(v.title.into());

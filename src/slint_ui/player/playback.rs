@@ -101,7 +101,34 @@ enum Tail {
     Switch(i64),
 }
 
-/// Mpv events, live retry, periodic resume saves, auto-next and zap timers.
+/// Fast mpv event drain on wakeup: avoids running full UI/probe housekeeping at 60 Hz on `time-pos` ticks.
+/// Only escalates immediately when lifecycle notices or visible state (pause/buffering/tracks) changed.
+pub fn on_mpv_wakeup(a: &mut SlintApp) {
+    let Some(core) = a.player.core.as_mut() else {
+        return;
+    };
+    let prev_paused = core.state().paused;
+    let prev_buffering = core.state().buffering;
+    let prev_tracks = core.state().tracks.len();
+    let prev_height = core.state().height;
+    let prev_channels = core.state().channels;
+    let notices = core.poll();
+    if a.player.session.is_none() {
+        return;
+    }
+    let st = core.state();
+    let urgent = !notices.is_empty()
+        || st.paused != prev_paused
+        || st.buffering != prev_buffering
+        || st.tracks.len() != prev_tracks
+        || st.height != prev_height
+        || st.channels != prev_channels;
+    if urgent {
+        step_session(a, notices);
+    }
+}
+
+/// Mpv events, live retry, periodic resume saves, auto-next and zap timers (250 ms timer).
 pub fn tick(a: &mut SlintApp) {
     if let Some(n) = a.player.zap.take_if_idle(Instant::now()) {
         super::keys::zap_to_number(a, n);
@@ -113,6 +140,17 @@ pub fn tick(a: &mut SlintApp) {
     {
         autonext_choice(a, true);
     }
+    let Some(core) = a.player.core.as_mut() else {
+        return;
+    };
+    let notices = core.poll();
+    if a.player.session.is_none() {
+        return;
+    }
+    step_session(a, notices);
+}
+
+fn step_session(a: &mut SlintApp, notices: Vec<parabole_core::player::Notice>) {
     let SlintApp {
         player,
         core: AppCore {
@@ -121,12 +159,9 @@ pub fn tick(a: &mut SlintApp) {
         ..
     } = a;
     let (Some(core), Some(s)) = (player.core.as_mut(), player.session.as_mut()) else {
-        if let Some(c) = player.core.as_mut() {
-            c.poll();
-        }
         return;
     };
-    let notices = core.poll();
+    let probe = embed::probe_with_metrics(core, !s.quality_saved);
     let input = TickInput {
         notices: &notices,
         time_pos: core.state().time_pos,
@@ -140,7 +175,7 @@ pub fn tick(a: &mut SlintApp) {
     while let Some(action) = queue.pop_front() {
         match action {
             TickAction::RecordFailure => quality::on_give_up(writer, s),
-            TickAction::Quality => quality::on_tick(writer, &embed::probe(core), s),
+            TickAction::Quality => quality::on_tick(writer, &probe, s),
             TickAction::Reopen => {
                 if core.play(&player.settings, &s.req).is_err() {
                     queue.extend(tick::reopen_failed(s, Instant::now()));
@@ -152,7 +187,7 @@ pub fn tick(a: &mut SlintApp) {
             TickAction::KeepAwake => s.keep_awake(core.state().paused),
             TickAction::Scrobble => scrobble::tick(worker, s, core.state().paused),
             TickAction::TrackMemory => {
-                let (_, choice) = track_memory::tick(db, writer, &embed::probe(core), s);
+                let (_, choice) = track_memory::tick(db, writer, &probe, s);
                 if let Some(choice) = choice {
                     embed::apply_choice(core, &choice);
                 }
@@ -169,7 +204,7 @@ pub fn tick(a: &mut SlintApp) {
         Some(Tail::Switch(id)) => switch_to_alternate(a, id),
         None => {}
     }
-    sync::push(a);
+    sync::push_with_probe(a, Some(&probe));
 }
 
 /// `play_now` false cancels (the player stops).
