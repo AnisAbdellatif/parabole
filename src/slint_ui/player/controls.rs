@@ -102,10 +102,10 @@ fn apply_fullscreen(w: &AppWindow, on: bool) {
     #[cfg(target_os = "macos")]
     {
         use slint::winit_030::winit::platform::macos::WindowExtMacOS;
-        if w.window()
-            .with_winit_window(|ww| ww.set_simple_fullscreen(on))
-            == Some(true)
-        {
+        let r = w
+            .window()
+            .with_winit_window(|ww| ww.set_simple_fullscreen(on));
+        if r == Some(true) {
             return;
         }
     }

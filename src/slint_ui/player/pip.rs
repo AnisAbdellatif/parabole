@@ -2,7 +2,7 @@
 //! `AppWindow` binds `always-on-top`/`no-frame` to `PlayerApi.pip`; this only moves and sizes it.
 use super::super::{AppWindow, PlayerApi};
 use slint::winit_030::WinitWindowAccessor;
-use slint::{ComponentHandle, LogicalSize, PhysicalPosition, PhysicalSize};
+use slint::{ComponentHandle, LogicalSize, PhysicalPosition};
 
 const MIN_WIDTH: f32 = 240.0;
 const SIZE: LogicalSize = LogicalSize::new(480.0, 270.0);
@@ -15,7 +15,8 @@ const EXTRA_INSET: f64 = 56.0;
 /// Window geometry to come back to when PiP ends.
 #[derive(Clone)]
 pub struct Geometry {
-    size: PhysicalSize,
+    // logical: a physical size is wrong once the window comes back on a display with another scale
+    size: LogicalSize,
     pos: PhysicalPosition,
     maximized: bool,
 }
@@ -42,7 +43,7 @@ pub fn connect(win: &AppWindow) {
 
 pub fn save(w: &AppWindow) -> Geometry {
     Geometry {
-        size: w.window().size(),
+        size: w.window().size().to_logical(w.window().scale_factor()),
         pos: w.window().position(),
         maximized: w.window().is_maximized(),
     }
@@ -69,8 +70,9 @@ pub fn enter(w: &AppWindow) {
 }
 
 pub fn restore(w: &AppWindow, g: &Geometry) {
-    w.window().set_size(g.size);
+    // position first: it moves the window to its display, so the logical size lands at that display's scale
     w.window().set_position(g.pos);
+    w.window().set_size(g.size);
     w.window().set_maximized(g.maximized);
 }
 
