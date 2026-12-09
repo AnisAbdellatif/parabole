@@ -212,3 +212,5 @@ Gaps:
 
 ## Default UI
 The Slint UI is the default: `slint-ui` is in the default features (and implies `embedded-mpv`), `src/main.rs` is the Slint binary `parabole`, and the egui UI is `parabole-egui` (`src/bin/`). `--no-default-features` builds only the egui binary. Older commands above that pass `--features slint-ui` or `--bin` no longer need either.
+
+- Player modes: one `VideoSurface` lives in `PlayerOverlay` for the whole session; docked it sits on the pane's `DockSlot` rect (published through `PlayerApi.dock-*`), in fullscreen/PiP it covers the window, so switching modes never recreates it. macOS fullscreen is winit's simple (non-space) fullscreen: no animation to wait for. The mpv render context is rebuilt only when the scale factor changes (display change); that re-selects `vid`, because freeing the context shuts mpv's video output down.

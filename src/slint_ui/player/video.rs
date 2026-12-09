@@ -195,6 +195,11 @@ impl Video {
 
     /// Drops the render context first, then the GL objects.
     fn release(mut self) {
+        // libmpv2 frees the callback closure before `mpv_render_context_free`, while the vo thread may
+        // still call it: swap in a zero-sized closure (nothing to free) first.
+        if let Some(r) = self.render.as_mut() {
+            r.set_update_callback(|| {});
+        }
         drop(self.render.take());
         // SAFETY: GL context current during teardown.
         unsafe {
@@ -213,8 +218,8 @@ pub fn install(
 ) -> Result<(), slint::SetRenderingNotifierError> {
     let weak = win.as_weak();
     let mut video: Option<Video> = None;
-    // (scale factor, fullscreen) the render context was built for
-    let mut env = (0.0_f32, false);
+    // scale factor the render context was built for
+    let mut env = 0.0_f32;
     win.window()
         .set_rendering_notifier(move |state, gfx| match state {
             RenderingState::RenderingSetup => {
@@ -242,11 +247,10 @@ pub fn install(
                     return;
                 }
                 let scale = w.window().scale_factor();
-                let now = (scale, w.window().is_fullscreen());
-                if now != env {
-                    // A display change or fullscreen space switch can leave VideoToolbox's
+                if scale != env {
+                    // A display change can leave VideoToolbox's
                     // IOSurface interop bound to a stale GL context: rebuild the render context.
-                    if env.0 != 0.0
+                    if env != 0.0
                         && let GraphicsAPI::NativeOpenGL { get_proc_address } = gfx
                     {
                         // SAFETY: caller keeps the `Mpv` alive until teardown.
@@ -258,9 +262,14 @@ pub fn install(
                             old.release();
                         }
                         video = Video::new(gl, mpv, *get_proc_address, weak.clone());
+                        if video.is_some() {
+                            // freeing the render context shut mpv's video output down: re-enable it
+                            let _ = mpv.set_property("vid", "no");
+                            let _ = mpv.set_property("vid", "auto");
+                        }
                         api.set_frame(slint::Image::default());
                     }
-                    env = now;
+                    env = scale;
                 }
                 let Some(v) = video.as_mut() else {
                     return;

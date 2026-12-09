@@ -5,10 +5,12 @@ use super::{pip, playback, sync};
 use parabole_core::playback::keys::{seek_from_frac, volume_from_frac};
 use parabole_core::player::TrackKind;
 use slint::ComponentHandle;
+use slint::winit_030::WinitWindowAccessor;
 use std::rc::Rc;
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(50);
+const PIP_EXIT_WAIT: Duration = Duration::from_millis(120);
 const FULLSCREEN_EXIT_CAP: Duration = Duration::from_millis(1500);
 
 pub fn connect(win: &AppWindow) {
@@ -95,7 +97,23 @@ pub fn toggle_mini(a: &mut SlintApp) {
     set_mini(a, !a.player.mini);
 }
 
+/// macOS: borderless cover-the-screen window (no space-switch animation, so no stale surface size).
+fn apply_fullscreen(w: &AppWindow, on: bool) {
+    #[cfg(target_os = "macos")]
+    {
+        use slint::winit_030::winit::platform::macos::WindowExtMacOS;
+        let r = w
+            .window()
+            .with_winit_window(|ww| ww.set_simple_fullscreen(on));
+        if r == Some(true) {
+            return;
+        }
+    }
+    w.window().set_fullscreen(on);
+}
+
 pub fn set_fullscreen(a: &mut SlintApp, on: bool) {
+    let from_pip = on && a.player.mini;
     if on && a.player.mini {
         // PiP restores the geometry saved before it; keep it for the next PiP
         let keep = a.player.windowed.clone();
@@ -108,9 +126,16 @@ pub fn set_fullscreen(a: &mut SlintApp, on: bool) {
     if let Some(w) = a.win.upgrade() {
         // the window system may re-enter callbacks, so apply after this borrow ends
         let weak = w.as_weak();
-        slint::Timer::single_shot(Duration::ZERO, move || {
+        // shortcut: fixed wait lets the frameless-to-framed restore finish before the window is saved and
+        // covered (else it keeps a stale size); upgrade to a size-settled check like `apply_when_windowed`
+        let delay = if from_pip {
+            PIP_EXIT_WAIT
+        } else {
+            Duration::ZERO
+        };
+        slint::Timer::single_shot(delay, move || {
             if let Some(w) = weak.upgrade() {
-                w.window().set_fullscreen(on);
+                apply_fullscreen(&w, on);
             }
         });
     }
