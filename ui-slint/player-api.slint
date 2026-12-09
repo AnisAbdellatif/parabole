@@ -14,6 +14,11 @@ export global PlayerApi {
     // Video box size in logical px, written by whichever surface is showing; Rust renders at physical size.
     in-out property <length> video-w: 0px;
     in-out property <length> video-h: 0px;
+    // Window rect of the docked pane's video slot, published by the slot; the one `VideoSurface` sits there when docked.
+    in-out property <length> dock-x: 0px;
+    in-out property <length> dock-y: 0px;
+    in-out property <length> dock-w: 0px;
+    in-out property <length> dock-h: 0px;
 
     in property <bool> paused: false;
     in property <bool> buffering: false;

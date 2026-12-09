@@ -1,4 +1,4 @@
-// Docked embedded-player pane (right or bottom) and the fullscreen/mini overlay.
+// Docked embedded-player pane (right or bottom) and the overlay hosting the persistent video surface.
 // Owned by the player area; zero size until a session is active.
 import { Theme } from "theme.slint";
 import { PlayerApi } from "player-api.slint";
@@ -6,6 +6,23 @@ import { VideoSurface } from "player-surface.slint";
 import { LogoTile } from "logo-tile.slint";
 import { StreamItem } from "types.slint";
 import { ListView } from "std-widgets.slint";
+
+// Empty box in a docked layout; reports its window rect so the persistent surface can sit on it.
+component DockSlot inherits Rectangle {
+    private property <length> ax: self.absolute-position.x;
+    private property <length> ay: self.absolute-position.y;
+    function publish() {
+        PlayerApi.dock-x = root.ax;
+        PlayerApi.dock-y = root.ay;
+        PlayerApi.dock-w = root.width;
+        PlayerApi.dock-h = root.height;
+    }
+    init => { root.publish(); }
+    changed ax => { root.publish(); }
+    changed ay => { root.publish(); }
+    changed width => { root.publish(); }
+    changed height => { root.publish(); }
+}
 
 component PaneInfo inherits VerticalLayout {
     spacing: 4px;
@@ -92,10 +109,7 @@ export component PlayerPane inherits Rectangle {
         VerticalLayout {
             padding: 16px;
             spacing: 16px;
-            VideoSurface {
-                docked: true;
-                height: self.width * 9 / 16;
-            }
+            DockSlot { height: self.width * 9 / 16; }
             PaneInfo { }
             if PlayerApi.is-live: PaneChannels { vertical-stretch: 1; }
             if !PlayerApi.is-live: Rectangle { vertical-stretch: 1; }
@@ -121,10 +135,7 @@ export component PlayerPaneBottom inherits Rectangle {
         HorizontalLayout {
             padding: 16px;
             spacing: 12px;
-            VideoSurface {
-                docked: true;
-                width: min(self.height * 16 / 9, parent.width * 0.5);
-            }
+            DockSlot { width: min(self.height * 16 / 9, parent.width * 0.5); }
             VerticalLayout {
                 spacing: 12px;
                 PaneInfo { }
@@ -143,14 +154,17 @@ export component PlayerPaneBottom inherits Rectangle {
     }
 }
 
-// Covers the whole window in fullscreen and mini mode.
+// Hosts the one VideoSurface for the whole session: docked it sits on the pane's slot, in
+// fullscreen and mini mode it covers the window. Moving it keeps the player alive across modes.
 export component PlayerOverlay inherits Rectangle {
-    private property <bool> shown: PlayerApi.active && (PlayerApi.fullscreen || PlayerApi.mini);
-    visible: shown;
-    background: black;
-    if shown: VideoSurface {
+    private property <bool> full: PlayerApi.fullscreen || PlayerApi.mini;
+    background: root.full && PlayerApi.active ? black : transparent;
+    if PlayerApi.active: VideoSurface {
         compact: PlayerApi.mini;
-        width: parent.width;
-        height: parent.height;
+        docked: !root.full;
+        x: root.full ? 0px : PlayerApi.dock-x;
+        y: root.full ? 0px : PlayerApi.dock-y;
+        width: root.full ? parent.width : PlayerApi.dock-w;
+        height: root.full ? parent.height : PlayerApi.dock-h;
     }
 }
