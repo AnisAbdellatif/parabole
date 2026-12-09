@@ -186,10 +186,12 @@ pub fn install(
 ) -> Result<(), slint::SetRenderingNotifierError> {
     let weak = win.as_weak();
     let mut video: Option<Video> = None;
+    // (scale factor, fullscreen) the render context was built for
+    let mut env = (0.0_f32, false);
     win.window()
-        .set_rendering_notifier(move |state, api| match state {
+        .set_rendering_notifier(move |state, gfx| match state {
             RenderingState::RenderingSetup => {
-                let GraphicsAPI::NativeOpenGL { get_proc_address } = api else {
+                let GraphicsAPI::NativeOpenGL { get_proc_address } = gfx else {
                     return on_fail("the renderer is not OpenGL".into());
                 };
                 // SAFETY: caller keeps the `Mpv` alive until teardown.
@@ -205,7 +207,7 @@ pub fn install(
                 }
             }
             RenderingState::BeforeRendering => {
-                let (Some(v), Some(w)) = (video.as_mut(), weak.upgrade()) else {
+                let Some(w) = weak.upgrade() else {
                     return;
                 };
                 let api = w.global::<PlayerApi>();
@@ -213,6 +215,29 @@ pub fn install(
                     return;
                 }
                 let scale = w.window().scale_factor();
+                let now = (scale, w.window().is_fullscreen());
+                if now != env {
+                    // A display change or fullscreen space switch can leave VideoToolbox's
+                    // IOSurface interop bound to a stale GL context: rebuild the render context.
+                    if env.0 != 0.0
+                        && let GraphicsAPI::NativeOpenGL { get_proc_address } = gfx
+                    {
+                        // SAFETY: caller keeps the `Mpv` alive until teardown.
+                        let mpv = unsafe { &*mpv };
+                        let gl = unsafe {
+                            glow::Context::from_loader_function_cstr(|s| get_proc_address(s))
+                        };
+                        if let Some(old) = video.take() {
+                            old.release();
+                        }
+                        video = Video::new(gl, mpv, *get_proc_address, weak.clone());
+                        api.set_frame(slint::Image::default());
+                    }
+                    env = now;
+                }
+                let Some(v) = video.as_mut() else {
+                    return;
+                };
                 let px = |l: f32| ((l * scale).round() as i32).max(2);
                 let used = (px(api.get_video_w()), px(api.get_video_h()));
                 if let Some(img) = v.frame(used) {
