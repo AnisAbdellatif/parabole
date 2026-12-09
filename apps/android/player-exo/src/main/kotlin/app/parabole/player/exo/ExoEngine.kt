@@ -54,6 +54,11 @@ class ExoEngine(
     private var trackItems = emptyList<TrackItem>()
     private var lastError: String? = null
     private var live = false
+    private var liveCushionMs = 0L
+    private var lastStallMs = 0L
+    private var lastDecayMs = 0L
+    private var lastLiveSeekMs = 0L
+    private var catchupSpeed = 1f
 
     private val renderers = DefaultRenderersFactory(context)
         .setExtensionRendererMode(if (id == PlayerEngineId.EXOPLAYER_FFMPEG) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
@@ -68,6 +73,7 @@ class ExoEngine(
 
     private val player: ExoPlayer = ExoPlayer.Builder(context, renderers)
         .setLoadControl(ExoMedia.loadControl())
+        .setLivePlaybackSpeedControl(ExoMedia.liveSpeedControl())
         .setHandleAudioBecomingNoisy(true)
         .build()
 
@@ -77,7 +83,18 @@ class ExoEngine(
     init {
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                bufferingFlow.value = playbackState == Player.STATE_BUFFERING
+                val isBuffering = playbackState == Player.STATE_BUFFERING
+                bufferingFlow.value = isBuffering
+                if (live && isBuffering) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    lastStallMs = now
+                    lastDecayMs = now
+                    liveCushionMs = (liveCushionMs + 400L).coerceAtMost(2_000L)
+                    if (catchupSpeed != 1f) {
+                        catchupSpeed = 1f
+                        player.setPlaybackSpeed(1f)
+                    }
+                }
                 onChange?.invoke()
             }
 
@@ -104,6 +121,14 @@ class ExoEngine(
         audioUnsupported = false
         qualityFlow.value = null
         live = request.isLive
+        liveCushionMs = 0L
+        lastStallMs = 0L
+        lastDecayMs = 0L
+        lastLiveSeekMs = 0L
+        if (catchupSpeed != 1f) {
+            catchupSpeed = 1f
+            player.setPlaybackSpeed(1f)
+        }
         if (forceFail) {
             lastError = "ERROR_CODE_DEBUG_FORCED_DECODING_FAILED"
             failureKind = FailureKind.FORMAT
@@ -124,6 +149,8 @@ class ExoEngine(
         val video = selectedFormat(C.TRACK_TYPE_VIDEO)
         val audio = selectedFormat(C.TRACK_TYPE_AUDIO)
         val isLive = live || player.isCurrentMediaItemLive
+        val bufferedMs = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)
+        if (isLive) updateLiveCatchup(bufferedMs)
         return EngineSnapshot(
             phase = when (player.playbackState) {
                 Player.STATE_READY -> Phase.READY
@@ -142,8 +169,43 @@ class ExoEngine(
             fps = video?.frameRate?.toDouble()?.takeIf { it > 0 },
             videoBitrate = video?.bitrate?.toDouble()?.takeIf { it > 0 },
             channels = audio?.channelCount ?: 0,
-            bufferedMs = player.bufferedPosition - player.currentPosition,
+            bufferedMs = bufferedMs,
         ).toTickReport()
+    }
+
+    /** Progressive live streams (raw MPEG-TS) bypass ExoPlayer's windowed LiveConfiguration; catch up directly. */
+    private fun updateLiveCatchup(bufferedMs: Long) {
+        if (player.isCurrentMediaItemDynamic || player.playbackState != Player.STATE_READY || !player.playWhenReady) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (liveCushionMs > 0L && now - lastStallMs >= 20_000L && now - lastDecayMs >= 10_000L) {
+            lastDecayMs = now
+            liveCushionMs = (liveCushionMs - 250L).coerceAtLeast(0L)
+        }
+        val effStop = 900L + liveCushionMs
+        val effStart = 1_500L + liveCushionMs
+        val effSeek = 4_500L + liveCushionMs
+        if (bufferedMs > effSeek && player.isCurrentMediaItemSeekable && now - lastLiveSeekMs >= 4_000L) {
+            lastLiveSeekMs = now
+            val target = (player.bufferedPosition - (400L + liveCushionMs / 2)).coerceAtLeast(player.currentPosition)
+            player.seekTo(target)
+            if (catchupSpeed != 1f) {
+                catchupSpeed = 1f
+                player.setPlaybackSpeed(1f)
+            }
+            return
+        }
+        if (bufferedMs > effStart || (catchupSpeed > 1f && bufferedMs >= effStop)) {
+            val excessS = (bufferedMs - effStop).coerceAtLeast(0L) / 1000f
+            val raw = (1.04f + excessS * 0.14f).coerceIn(1.04f, 1.35f)
+            val quantized = kotlin.math.round(raw * 50f) / 50f
+            if (quantized != catchupSpeed) {
+                catchupSpeed = quantized
+                player.setPlaybackSpeed(quantized)
+            }
+        } else if (catchupSpeed > 1f && bufferedMs < effStop) {
+            catchupSpeed = 1f
+            player.setPlaybackSpeed(1f)
+        }
     }
 
     private fun selectedFormat(type: Int): Format? {

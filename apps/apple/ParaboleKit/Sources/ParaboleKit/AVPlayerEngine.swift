@@ -8,11 +8,18 @@ public final class AVPlayerEngine: PlayerEngine {
     private var statusObservation: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
     private var failObserver: NSObjectProtocol?
+    private var stallObserver: NSObjectProtocol?
     private var trackLoadTask: Task<Void, Never>?
 
+    private var isLive = false
     private var itemEnded = false
     private var terminalError: String?
     private var appliedStartSeek = false
+    private var liveCushionS: Double = 0
+    private var lastStallAt: TimeInterval = 0
+    private var lastDecayAt: TimeInterval = 0
+    private var lastLiveSeekAt: TimeInterval = 0
+    private var catchupRate: Float = 1.0
     var audibleGroup: AVMediaSelectionGroup?
     var audibleOptions: [(id: Int64, option: AVMediaSelectionOption)] = []
     var legibleGroup: AVMediaSelectionGroup?
@@ -24,9 +31,15 @@ public final class AVPlayerEngine: PlayerEngine {
 
     public func open(_ request: PlayRequestItem) async {
         clearCurrentItem()
+        isLive = request.isLive
         itemEnded = false
         terminalError = nil
         appliedStartSeek = false
+        liveCushionS = 0
+        lastStallAt = 0
+        lastDecayAt = 0
+        lastLiveSeekAt = 0
+        catchupRate = 1.0
 
         guard let url = URL(string: request.url) else {
             terminalError = "Invalid stream URL"
@@ -49,6 +62,14 @@ public final class AVPlayerEngine: PlayerEngine {
         let options: [String: Any]? = assetOptions.isEmpty ? nil : assetOptions
         let asset = AVURLAsset(url: url, options: options)
         let item = AVPlayerItem(asset: asset)
+        if request.isLive {
+            item.preferredForwardBufferDuration = 1.5
+            item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
+            item.audioTimePitchAlgorithm = .timeDomain
+            if #available(tvOS 15.0, iOS 15.0, macOS 12.0, *) {
+                item.automaticallyPreservesTimeOffsetFromLive = false
+            }
+        }
 
         observeItem(item, asset: asset, request: request)
         player.replaceCurrentItem(with: item)
@@ -90,6 +111,9 @@ public final class AVPlayerEngine: PlayerEngine {
                     state = .loading
                 case .playing:
                     state = .playing
+                    if isLive {
+                        updateLiveCatchup(item: item)
+                    }
                 @unknown default:
                     state = .playing
                 }
@@ -166,6 +190,10 @@ public final class AVPlayerEngine: PlayerEngine {
             NotificationCenter.default.removeObserver(failObserver)
             self.failObserver = nil
         }
+        if let stallObserver {
+            NotificationCenter.default.removeObserver(stallObserver)
+            self.stallObserver = nil
+        }
         trackLoadTask?.cancel()
         trackLoadTask = nil
         audibleGroup = nil
@@ -208,6 +236,87 @@ public final class AVPlayerEngine: PlayerEngine {
             Task { @MainActor [weak self] in
                 self?.terminalError = Self.mapError(err)
             }
+        }
+
+        stallObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemPlaybackStalled,
+            object: item,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleLiveStall()
+            }
+        }
+    }
+
+    private func handleLiveStall() {
+        guard isLive, let item = player.currentItem else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        lastStallAt = now
+        lastDecayAt = now
+        liveCushionS = min(2.0, liveCushionS + 0.4)
+        if catchupRate != 1.0 {
+            catchupRate = 1.0
+            player.rate = 1.0
+        }
+        // Nudge AVPlayer out of transient server stalls; snap to live if a gap opened up.
+        if let edge = liveEdgeSeconds(for: item) {
+            let current = item.currentTime().seconds
+            if current.isFinite, edge - current > 4.0 + liveCushionS {
+                let target = max(0, edge - (0.5 + liveCushionS * 0.5))
+                lastLiveSeekAt = now
+                player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            }
+        }
+        if player.timeControlStatus != .paused {
+            player.play()
+        }
+    }
+
+    private func liveEdgeSeconds(for item: AVPlayerItem) -> Double? {
+        guard let lastRange = item.seekableTimeRanges.last?.timeRangeValue else { return nil }
+        let edge = lastRange.start.seconds + lastRange.duration.seconds
+        return edge.isFinite && edge > 0 ? edge : nil
+    }
+
+    private func updateLiveCatchup(item: AVPlayerItem) {
+        guard let edge = liveEdgeSeconds(for: item) else { return }
+        let current = item.currentTime().seconds
+        guard current.isFinite else { return }
+        let behind = max(0, edge - current)
+        let now = ProcessInfo.processInfo.systemUptime
+
+        if liveCushionS > 0, now - lastStallAt >= 20, now - lastDecayAt >= 10 {
+            lastDecayAt = now
+            liveCushionS = max(0, liveCushionS - 0.25)
+        }
+
+        let effStop = 1.0 + liveCushionS
+        let effStart = 1.6 + liveCushionS
+        let effSeek = 5.0 + liveCushionS
+
+        if behind > effSeek, now - lastLiveSeekAt >= 4 {
+            lastLiveSeekAt = now
+            let target = max(0, edge - (0.5 + liveCushionS * 0.5))
+            player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+            if catchupRate != 1.0 {
+                catchupRate = 1.0
+                player.rate = 1.0
+            }
+            return
+        }
+
+        if behind > effStart || (catchupRate > 1.0 && behind >= effStop) {
+            let excess = max(0, behind - effStop)
+            let raw = Float(min(1.30, max(1.04, 1.04 + excess * 0.12)))
+            let quantized = (raw * 50).rounded() / 50
+            if quantized != catchupRate {
+                catchupRate = quantized
+                player.rate = quantized
+            }
+        } else if catchupRate > 1.0 && behind < effStop {
+            catchupRate = 1.0
+            player.rate = 1.0
         }
     }
 

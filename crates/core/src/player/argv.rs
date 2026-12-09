@@ -13,6 +13,9 @@ pub fn mpv(settings: &PlayerSettings, req: &PlayRequest, ipc: &Path) -> Vec<OsSt
     let mut args: Vec<OsString> = vec![
         "--force-window=immediate".into(),
         format!("--force-media-title={}", req.title).into(),
+        format!("--stream-lavf-o={}", live::STREAM_RECONNECT_OPTS).into(),
+        "--network-timeout=10".into(),
+        "--framedrop=vo".into(),
     ];
     let h = &req.headers;
     if let Some(ua) = &h.user_agent {
@@ -143,6 +146,9 @@ mod tests {
             [
                 "--force-window=immediate",
                 "--force-media-title=News",
+                &format!("--stream-lavf-o={}", live::STREAM_RECONNECT_OPTS),
+                "--network-timeout=10",
+                "--framedrop=vo",
                 "--user-agent=UA",
                 "--referrer=http://ref",
                 "--http-header-fields=Origin: http://o",
@@ -158,15 +164,18 @@ mod tests {
     fn mpv_live_adds_low_latency_vod_does_not() {
         let s = PlayerSettings::default();
         let live = strs(mpv(&s, &req("L"), Path::new("/s")));
-        assert!(live.contains(&"--cache-pause=no".to_string()));
+        assert!(live.contains(&"--cache-pause=yes".to_string()));
         assert!(
-            live.contains(&"--demuxer-lavf-o-add=fflags=+nobuffer,live_start_index=-1".to_string())
+            live.contains(
+                &"--demuxer-lavf-o-add=fflags=+nobuffer+discardcorrupt,live_start_index=-1"
+                    .to_string()
+            )
         );
         let mut vod = req("V");
         vod.media = MediaKind::Movie;
         vod.start_s = Some(12.5);
         let vod = strs(mpv(&s, &vod, Path::new("/s")));
-        assert!(!vod.contains(&"--cache-pause=no".to_string()));
+        assert!(!vod.contains(&"--cache-pause=yes".to_string()));
         assert!(vod.contains(&"--start=12.5".to_string()));
     }
 

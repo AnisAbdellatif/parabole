@@ -69,6 +69,12 @@ class MpvEngine(context: Context, emulator: Boolean, weak: Boolean) : PlayerEngi
     @Volatile private var fps = 0.0
     @Volatile private var channels = 0
     private var tracks = emptyList<TrackItem>()
+    @Volatile private var liveCushionS = 0.0
+    @Volatile private var lastStallMs = 0L
+    @Volatile private var lastDecayMs = 0L
+    @Volatile private var lastLiveSeekMs = 0L
+    @Volatile private var loadedAtMs = 0L
+    @Volatile private var catchupSpeed = 1.0
 
     init {
         MpvOptions.apply(mpv, CaBundle.file(context)?.absolutePath, emulator, weak)
@@ -109,6 +115,12 @@ class MpvEngine(context: Context, emulator: Boolean, weak: Boolean) : PlayerEngi
         audioCodec = null
         cacheStall = false
         coreIdle = true
+        liveCushionS = 0.0
+        lastStallMs = 0L
+        lastDecayMs = 0L
+        lastLiveSeekMs = 0L
+        loadedAtMs = 0L
+        catchupSpeed = 1.0
         qualityFlow.value = null
         bufferingFlow.value = true
         synchronized(lock) { tracks = emptyList() }
@@ -161,6 +173,7 @@ class MpvEngine(context: Context, emulator: Boolean, weak: Boolean) : PlayerEngi
             else -> Phase.READY
         }
         val cached = (if (loaded && !released) mpv.getPropertyDouble("demuxer-cache-duration") else null) ?: 0.0
+        if (live && loaded && !released) updateLiveCatchup(cached)
         return EngineSnapshot(
             phase = phase,
             paused = paused,
@@ -221,7 +234,19 @@ class MpvEngine(context: Context, emulator: Boolean, weak: Boolean) : PlayerEngi
     override fun eventProperty(property: String, value: Boolean) {
         when (property) {
             "pause" -> paused = value
-            "paused-for-cache" -> cacheStall = value
+            "paused-for-cache" -> {
+                cacheStall = value
+                if (live && value) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    lastStallMs = now
+                    lastDecayMs = now
+                    liveCushionS = (liveCushionS + 0.4).coerceAtMost(2.0)
+                    if (catchupSpeed != 1.0) {
+                        catchupSpeed = 1.0
+                        mpv.setPropertyDouble("speed", 1.0)
+                    }
+                }
+            }
             "eof-reached" -> eof = value
             "core-idle" -> coreIdle = value
         }
@@ -254,8 +279,53 @@ class MpvEngine(context: Context, emulator: Boolean, weak: Boolean) : PlayerEngi
 
     override fun event(eventId: Int) {
         when (eventId) {
-            MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; refresh() }
+            MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> {
+                loaded = true
+                loadedAtMs = android.os.SystemClock.elapsedRealtime()
+                refresh()
+            }
             MPVLib.MpvEvent.MPV_EVENT_START_FILE -> { loaded = false; eof = false }
+        }
+    }
+
+    /** Mirrors core live-catchup.lua on Android where load-scripts=no. */
+    private fun updateLiveCatchup(cacheS: Double) {
+        if (paused || cacheStall || coreIdle) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (liveCushionS > 0.0 && now - lastStallMs >= 20_000L && now - lastDecayMs >= 10_000L) {
+            lastDecayMs = now
+            liveCushionS = (liveCushionS - 0.25).coerceAtLeast(0.0)
+        }
+        val effStop = 1.0 + liveCushionS
+        val effStart = 1.5 + liveCushionS
+        val effSeek = 4.5 + liveCushionS
+        val burstReady = loadedAtMs > 0L && (now - loadedAtMs) in 600L..5_000L && cacheS > 1.8 + liveCushionS
+        if (burstReady || (cacheS > effSeek && now - lastLiveSeekMs >= 4_000L)) {
+            val edge = mpv.getPropertyDouble("demuxer-cache-time")
+            if (edge != null) {
+                loadedAtMs = 0L
+                lastLiveSeekMs = now
+                val target = (edge - (0.4 + liveCushionS * 0.5)).coerceAtLeast(0.0)
+                val mode = if (cacheS >= 8.0) "absolute+keyframes" else "absolute+exact"
+                mpv.command(arrayOf("seek", "%.3f".format(Locale.ROOT, target), mode))
+                if (catchupSpeed != 1.0) {
+                    catchupSpeed = 1.0
+                    mpv.setPropertyDouble("speed", 1.0)
+                }
+                return
+            }
+        }
+        if (cacheS > effStart || (catchupSpeed > 1.0 && cacheS >= effStop)) {
+            val excess = (cacheS - effStop).coerceAtLeast(0.0)
+            val raw = (1.04 + excess * 0.14).coerceIn(1.04, 1.45)
+            val quantized = kotlin.math.round(raw * 50.0) / 50.0
+            if (quantized != catchupSpeed) {
+                catchupSpeed = quantized
+                mpv.setPropertyDouble("speed", quantized)
+            }
+        } else if (catchupSpeed > 1.0 && cacheS < effStop) {
+            catchupSpeed = 1.0
+            mpv.setPropertyDouble("speed", 1.0)
         }
     }
 

@@ -1,10 +1,16 @@
 use std::time::Duration;
 
-pub const MAX_RETRIES: u32 = 3;
+const BACKOFF_MS: [u64; 5] = [250, 600, 1_200, 2_500, 4_000];
 
-/// Delay before retry number `attempt` (0-based) of a dropped live stream: 1s, 2s, 4s, then give up.
+pub const MAX_RETRIES: u32 = BACKOFF_MS.len() as u32;
+
+/// Delay before retry number `attempt` (0-based) of a dropped or stalled live stream:
+/// fast initial recovery (250 ms) with capped exponential backoff, then give up.
 pub fn backoff(attempt: u32) -> Option<Duration> {
-    (attempt < MAX_RETRIES).then(|| Duration::from_secs(1 << attempt))
+    BACKOFF_MS
+        .get(attempt as usize)
+        .copied()
+        .map(Duration::from_millis)
 }
 
 #[cfg(test)]
@@ -12,8 +18,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn three_retries_with_doubling_delay() {
-        let secs: Vec<_> = (0..5).map(|a| backoff(a).map(|d| d.as_secs())).collect();
-        assert_eq!(secs, [Some(1), Some(2), Some(4), None, None]);
+    fn five_retries_with_fast_initial_backoff() {
+        let ms: Vec<_> = (0..7)
+            .map(|a| backoff(a).map(|d| d.as_millis() as u64))
+            .collect();
+        assert_eq!(
+            ms,
+            [
+                Some(250),
+                Some(600),
+                Some(1_200),
+                Some(2_500),
+                Some(4_000),
+                None,
+                None
+            ]
+        );
     }
 }

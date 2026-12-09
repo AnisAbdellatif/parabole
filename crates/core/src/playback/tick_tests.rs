@@ -28,6 +28,7 @@ fn input(notices: &[Notice], time_pos: Option<f64>, duration: Option<f64>) -> Ti
         notices,
         time_pos,
         duration,
+        paused: false,
         now: Instant::now(),
     }
 }
@@ -56,7 +57,7 @@ fn live_end_schedules_a_retry_then_reopens_when_due() {
 #[test]
 fn live_gives_up_after_the_retry_budget() {
     let mut s = session(MediaKind::Live);
-    s.attempt = 3;
+    s.attempt = crate::player::retry::MAX_RETRIES;
     let acts = step(&mut s, &input(&[ENDED], None, None));
     assert!(s.error.is_some());
     assert!(matches!(acts.first(), Some(TickAction::RecordFailure)));
@@ -91,9 +92,9 @@ fn stable_playback_resets_the_budget_and_records_position() {
 fn stale_position_in_the_ended_poll_keeps_the_budget_and_the_terminal_error() {
     // the end is reported while time-pos still holds the last played value
     let mut s = session(MediaKind::Live);
-    s.attempt = 3;
+    s.attempt = crate::player::retry::MAX_RETRIES;
     step(&mut s, &input(&[ENDED], Some(120.0), None));
-    assert_eq!(s.attempt, 3);
+    assert_eq!(s.attempt, crate::player::retry::MAX_RETRIES);
     assert!(s.error.is_some());
     step(&mut s, &input(&[], Some(120.0), None));
     assert!(s.error.is_some(), "stale samples must not clear it");
@@ -126,7 +127,7 @@ fn reopen_in_flight_is_reconnecting_until_loaded_or_failed() {
     s.reopening = true;
     step(&mut s, &input(&[ENDED], None, None));
     assert!(!s.reopening && s.reconnecting(), "next retry queued");
-    s.attempt = 3;
+    s.attempt = crate::player::retry::MAX_RETRIES;
     s.reopening = true;
     step(&mut s, &input(&[ENDED], None, None));
     assert!(
@@ -139,7 +140,7 @@ fn reopen_in_flight_is_reconnecting_until_loaded_or_failed() {
 fn failed_reopen_post_spends_the_bounded_budget_then_gives_up() {
     let mut s = session(MediaKind::Live);
     let now = Instant::now();
-    for attempt in 1..=3 {
+    for attempt in 1..=crate::player::retry::MAX_RETRIES {
         s.reopening = true;
         let acts = reopen_failed(&mut s, now);
         assert!(acts.is_empty());
@@ -212,4 +213,67 @@ fn vod_saves_progress_every_interval() {
     ));
     let acts = step(&mut s, &input(&[], Some(6.0), Some(60.0)));
     assert!(!acts.iter().any(|a| matches!(a, TickAction::Send(_))));
+}
+
+#[test]
+fn live_stall_triggers_fast_retry_while_paused_does_not() {
+    let mut s = session(MediaKind::Live);
+    let t0 = Instant::now();
+    step(
+        &mut s,
+        &TickInput {
+            notices: &[],
+            time_pos: Some(20.0),
+            duration: None,
+            paused: false,
+            now: t0,
+        },
+    );
+    assert_eq!(s.attempt, 0);
+    // Paused for longer than the stall timeout must never trigger a reconnect
+    let t_paused = t0 + LIVE_STALL_TIMEOUT + Duration::from_secs(5);
+    step(
+        &mut s,
+        &TickInput {
+            notices: &[],
+            time_pos: Some(20.0),
+            duration: None,
+            paused: true,
+            now: t_paused,
+        },
+    );
+    assert_eq!(s.attempt, 0);
+    assert!(s.retry_at.is_none());
+    // Unpaused with frozen position past LIVE_STALL_TIMEOUT schedules a retry
+    let t_stalled = t_paused + LIVE_STALL_TIMEOUT;
+    step(
+        &mut s,
+        &TickInput {
+            notices: &[],
+            time_pos: Some(20.0),
+            duration: None,
+            paused: false,
+            now: t_stalled,
+        },
+    );
+    assert_eq!(s.attempt, 1);
+    assert!(s.retry_at.is_some());
+}
+
+#[test]
+fn live_hung_open_triggers_retry_after_timeout() {
+    let mut s = session(MediaKind::Live);
+    let t0 = s.last_progress_at;
+    step(
+        &mut s,
+        &TickInput {
+            notices: &[],
+            time_pos: None,
+            duration: None,
+            paused: false,
+            now: t0 + LIVE_OPEN_TIMEOUT,
+        },
+    );
+    assert_eq!(s.attempt, 1);
+    assert!(s.retry_at.is_some());
 }

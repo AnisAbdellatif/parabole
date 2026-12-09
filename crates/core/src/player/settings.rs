@@ -40,7 +40,7 @@ impl Default for PlayerSettings {
             mpv_args: Vec::new(),
             live_low_latency: true,
             live_catchup: true,
-            live_ok_s: 3.0,
+            live_ok_s: 1.5,
         }
     }
 }
@@ -55,10 +55,10 @@ impl PlayerSettings {
         over.clone().unwrap_or_else(|| self.default.clone())
     }
 
-    /// `live_ok_s` clamped to 0.5..=30 s; NaN falls back to 3 s.
+    /// `live_ok_s` clamped to 0.5..=30 s; NaN falls back to 1.5 s.
     pub fn live_ok(&self) -> f64 {
         if self.live_ok_s.is_nan() {
-            3.0
+            1.5
         } else {
             self.live_ok_s.clamp(0.5, 30.0)
         }
@@ -88,7 +88,7 @@ mod tests {
             }
             .live_ok()
         };
-        assert_eq!(ok(f64::NAN), 3.0);
+        assert_eq!(ok(f64::NAN), 1.5);
         assert_eq!(ok(0.0), 0.5);
         assert_eq!(ok(100.0), 30.0);
         assert_eq!(ok(3.0), 3.0);

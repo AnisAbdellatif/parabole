@@ -128,10 +128,10 @@ mod tests {
         let v: Value =
             serde_json::from_str(&loadfile_payload(&PlayerSettings::default(), &r)).unwrap();
         let opts = &v["command"][4];
-        assert_eq!(opts["cache-pause"], "no");
+        assert_eq!(opts["cache-pause"], "yes");
         assert_eq!(
             opts["demuxer-lavf-o-add"],
-            "fflags=+nobuffer,live_start_index=-1"
+            "fflags=+nobuffer+discardcorrupt,live_start_index=-1"
         );
     }
 

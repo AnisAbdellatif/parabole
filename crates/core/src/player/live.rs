@@ -13,10 +13,10 @@ const SCRIPT: &str = include_str!("../../assets/mpv/live-catchup.lua");
 
 /// Go live seeks inside the demuxer cache above this many buffered seconds; below it a seek gains nothing, so reconnect.
 /// Keep equal to `seek_margin + 0.5` in `assets/mpv/live-catchup.lua`.
-pub const GO_LIVE_MIN_S: f64 = 1.2;
+pub const GO_LIVE_MIN_S: f64 = 0.9;
 /// Stay this far behind the end of the cache so the seek target is already buffered.
 /// Keep equal to `seek_margin` in `assets/mpv/live-catchup.lua`.
-pub const LIVE_EDGE_MARGIN_S: f64 = 0.7;
+pub const LIVE_EDGE_MARGIN_S: f64 = 0.4;
 
 static SCRIPT_PATH: OnceLock<PathBuf> = OnceLock::new();
 
@@ -53,18 +53,32 @@ pub fn go_live_action(cache_s: Option<f64>, edge_s: Option<f64>) -> GoLive {
     }
 }
 
+/// Shared FFmpeg HTTP/TCP reconnect options for live & VOD streams.
+pub const STREAM_RECONNECT_OPTS: &str =
+    "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=5xx,408,429,reconnect_delay_max=2";
+
 /// `vd-lavc-threads=1` from mpv's low-latency profile is left out: one thread cannot decode 4K HEVC in real time.
 /// `demuxer-lavf-probe-info=nostreams` is left out too: mpv then fails to open HLS streams.
+/// Tuned for IPTV: tight latency without starving audio/TCP buffers or micro-stuttering on server hiccups.
 fn low_latency() -> Vec<(&'static str, String)> {
     let pairs = [
-        ("audio-buffer", "0"),
-        ("cache-pause", "no"),
-        ("demuxer-lavf-o-add", "fflags=+nobuffer,live_start_index=-1"),
-        ("demuxer-lavf-analyzeduration", "0.1"),
+        ("audio-buffer", "0.1"),
+        ("audio-pitch-correction", "yes"),
+        ("cache-pause", "yes"),
+        ("cache-pause-initial", "yes"),
+        ("cache-pause-wait", "0.5"),
+        ("demuxer-max-bytes", "24MiB"),
+        ("demuxer-max-back-bytes", "8MiB"),
+        (
+            "demuxer-lavf-o-add",
+            "fflags=+nobuffer+discardcorrupt,live_start_index=-1",
+        ),
+        ("demuxer-lavf-analyzeduration", "0.5"),
+        ("network-timeout", "6"),
         ("video-sync", "audio"),
         ("interpolation", "no"),
         ("video-latency-hacks", "yes"),
-        ("stream-buffer-size", "4k"),
+        ("stream-buffer-size", "128k"),
     ];
     pairs.into_iter().map(|(k, v)| (k, v.to_string())).collect()
 }
@@ -138,15 +152,15 @@ mod tests {
         let ok = PlayerSettings::default().live_ok();
         assert_eq!(
             script_opts(true, ok),
-            "live-catchup-live=yes,live-catchup-ok=3"
+            "live-catchup-live=yes,live-catchup-ok=1.5"
         );
         assert!(script_opts(false, 2.5).contains("live-catchup-ok=2.5"));
     }
 
     #[test]
     fn go_live_seeks_only_with_enough_buffer() {
-        assert_eq!(go_live_action(Some(5.0), Some(100.0)), GoLive::Seek(99.3));
-        assert_eq!(go_live_action(Some(1.0), Some(100.0)), GoLive::Reload);
+        assert_eq!(go_live_action(Some(5.0), Some(100.0)), GoLive::Seek(99.6));
+        assert_eq!(go_live_action(Some(0.8), Some(100.0)), GoLive::Reload);
         assert_eq!(go_live_action(Some(5.0), None), GoLive::Reload);
         assert_eq!(go_live_action(None, None), GoLive::Reload);
     }

@@ -9,6 +9,10 @@ use std::time::{Duration, Instant};
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
 /// Playing this long resets the live retry budget.
 pub const STABLE_AFTER_S: f64 = 10.0;
+/// Live playback with no position progress for this long is treated as a server stall and reopened.
+pub const LIVE_STALL_TIMEOUT: Duration = Duration::from_secs(6);
+/// Live open/reopen with no first frame for this long is treated as a hung server connect.
+pub const LIVE_OPEN_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a gave-up stream waits for its alternate source before the recovery buttons show.
 pub const ALTERNATE_GRACE: Duration = Duration::from_secs(8);
 
@@ -50,6 +54,10 @@ pub struct Session {
     pub autonext: Option<AutoNext>,
     pub memory: TrackMemory,
     pub opened_at: Instant,
+    /// Last live `time_pos` observed while playing; used to detect frozen server streams.
+    pub last_pos: Option<f64>,
+    /// Last instant live playback progressed (or opened/resumed); drives stall recovery.
+    pub last_progress_at: Instant,
     /// Time to the first decoded position; measured once per session.
     pub startup_ms: Option<i64>,
     pub quality_saved: bool,
@@ -77,6 +85,8 @@ impl Session {
             autonext: None,
             memory: TrackMemory::default(),
             opened_at: Instant::now(),
+            last_pos: None,
+            last_progress_at: Instant::now(),
             startup_ms: None,
             quality_saved: false,
             scrobble: Scrobble::default(),
@@ -125,6 +135,8 @@ impl Session {
         self.alt_until = None;
         self.error = None;
         self.reopening = true;
+        self.last_pos = None;
+        self.last_progress_at = Instant::now();
     }
 
     /// Resume point to store for a VOD session; marks the save time.
@@ -171,14 +183,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn live_retries_three_times_then_gives_up() {
+    fn live_retries_five_times_then_gives_up() {
         let a = |n| end_action(MediaKind::Live, n, true);
-        assert_eq!(a(0), EndAction::Retry(Duration::from_secs(1)));
-        assert_eq!(a(2), EndAction::Retry(Duration::from_secs(4)));
-        assert_eq!(a(3), EndAction::GiveUp);
+        assert_eq!(a(0), EndAction::Retry(Duration::from_millis(250)));
+        assert_eq!(a(4), EndAction::Retry(Duration::from_secs(4)));
+        assert_eq!(a(5), EndAction::GiveUp);
         assert_eq!(
             end_action(MediaKind::Live, 0, false),
-            EndAction::Retry(Duration::from_secs(1))
+            EndAction::Retry(Duration::from_millis(250))
         );
     }
 

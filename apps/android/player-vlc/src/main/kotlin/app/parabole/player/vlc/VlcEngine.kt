@@ -31,7 +31,7 @@ import uniffi.parabole_ffi.TrackKindItem
  * libVLC rendering into a [VLCVideoLayout]. A stream starts once the layout is attached. Never log request URLs.
  * libVLC's own logcat output is silenced (`--quiet`): it prints the opened URL.
  */
-class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) : PlayerEngine {
+class VlcEngine(context: Context, private val emulator: Boolean, private val weak: Boolean) : PlayerEngine {
     override val id = PlayerEngineId.VLC
     override val caps = EngineCaps(supportsSpeed = true, supportsSubtitleTracks = true, hasOwnSurface = true)
     private val bufferingFlow = MutableStateFlow(false)
@@ -115,9 +115,12 @@ class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) 
         pending = null
         val media = Media(libVlc, Uri.parse(request.url))
         media.setHWDecoderEnabled(!emulator, false)
-        // Network caching trades zap speed for resilience: live stays short, files get a longer cushion.
-        media.addOption(":network-caching=${if (request.isLive) 1500 else 4000}")
+        // Network caching trades zap speed for resilience: live stays tight, files get a longer cushion.
+        val liveCacheMs = if (weak) 1200 else 900
+        media.addOption(":network-caching=${if (request.isLive) liveCacheMs else 4000}")
         if (request.isLive) {
+            media.addOption(":live-caching=$liveCacheMs")
+            media.addOption(":http-reconnect")
             // Live clocks come from the stream itself; jitter correction only adds latency to an IPTV feed.
             media.addOption(":clock-jitter=0")
             media.addOption(":clock-synchro=0")
@@ -260,7 +263,7 @@ class VlcEngine(context: Context, private val emulator: Boolean, weak: Boolean) 
     private companion object {
         const val AUDIO_ONLY_MS = 3_000L
 
-        fun options(weak: Boolean, emulator: Boolean): ArrayList<String> = arrayListOf("--quiet", "--audio-time-stretch").apply {
+        fun options(weak: Boolean, emulator: Boolean): ArrayList<String> = arrayListOf("--quiet", "--audio-time-stretch", "--http-reconnect").apply {
             if (emulator) add("--avcodec-hw=none")
             if (weak) {
                 // Slow CPUs: let libVLC skip the loop filter and drop late frames to hold A/V sync.

@@ -10,18 +10,19 @@ mod stats;
 pub use self::core::MpvCore;
 pub use self::probe::{apply_choice, probe};
 
+use super::live::STREAM_RECONNECT_OPTS;
+
 /// Options set once at init; headers and low-latency options are per file (see `commands`).
-const INIT_OPTIONS: [(&str, &str); 7] = [
+const INIT_OPTIONS: [(&str, &str); 9] = [
     ("vo", "libmpv"),
     ("hwdec", "auto-safe"),
     ("ytdl", "no"),
     ("input-default-bindings", "no"),
     ("osc", "no"),
     ("keep-open", "no"),
-    (
-        "stream-lavf-o",
-        "reconnect=1,reconnect_streamed=1,reconnect_delay_max=5",
-    ),
+    ("framedrop", "vo"),
+    ("network-timeout", "10"),
+    ("stream-lavf-o", STREAM_RECONNECT_OPTS),
 ];
 
 /// `--key=value` or `--flag` (= `yes`); other shapes are ignored.

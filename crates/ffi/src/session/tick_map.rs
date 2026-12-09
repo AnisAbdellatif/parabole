@@ -40,6 +40,7 @@ impl State {
             notices: &notices,
             time_pos: r.position_s,
             duration: r.duration_s,
+            paused,
             now,
         };
         let (mut stop, mut switch) = (false, None);

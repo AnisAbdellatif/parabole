@@ -131,6 +131,7 @@ pub fn tick(a: &mut SlintApp) {
         notices: &notices,
         time_pos: core.state().time_pos,
         duration: core.state().duration,
+        paused: core.state().paused,
         now: Instant::now(),
     };
     let mut tail = None;
