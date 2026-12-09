@@ -91,6 +91,7 @@ export global PlayerApi {
     callback play-external();
     // Pointer pressed on the PiP window: Rust starts a native window drag.
     callback pip-drag();
+    callback pip-resize(length);
     callback next-cancel();
     callback next-now();
     // Index into `pane-items`.

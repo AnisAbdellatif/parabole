@@ -4,6 +4,7 @@ use super::super::{AppWindow, PlayerApi};
 use slint::winit_030::WinitWindowAccessor;
 use slint::{ComponentHandle, LogicalSize, PhysicalPosition, PhysicalSize};
 
+const MIN_WIDTH: f32 = 240.0;
 const SIZE: LogicalSize = LogicalSize::new(480.0, 270.0);
 /// Gap to the screen edge or dock, in logical points.
 const MARGIN: f32 = 24.0;
@@ -26,6 +27,15 @@ pub fn connect(win: &AppWindow) {
             w.window().with_winit_window(|ww| {
                 let _ = ww.drag_window();
             });
+        }
+    });
+    let weak = win.as_weak();
+    win.global::<PlayerApi>().on_pip_resize(move |dx| {
+        if let Some(w) = weak.upgrade() {
+            let cur = w.window().size().to_logical(w.window().scale_factor());
+            let width = (cur.width + dx).max(MIN_WIDTH);
+            w.window()
+                .set_size(LogicalSize::new(width, width * SIZE.height / SIZE.width));
         }
     });
 }
