@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 const POLL: Duration = Duration::from_millis(50);
+const PIP_EXIT_WAIT: Duration = Duration::from_millis(400);
 const FULLSCREEN_EXIT_CAP: Duration = Duration::from_millis(1500);
 
 pub fn connect(win: &AppWindow) {
@@ -96,6 +97,7 @@ pub fn toggle_mini(a: &mut SlintApp) {
 }
 
 pub fn set_fullscreen(a: &mut SlintApp, on: bool) {
+    let from_pip = on && a.player.mini;
     if on && a.player.mini {
         // PiP restores the geometry saved before it; keep it for the next PiP
         let keep = a.player.windowed.clone();
@@ -108,7 +110,14 @@ pub fn set_fullscreen(a: &mut SlintApp, on: bool) {
     if let Some(w) = a.win.upgrade() {
         // the window system may re-enter callbacks, so apply after this borrow ends
         let weak = w.as_weak();
-        slint::Timer::single_shot(Duration::ZERO, move || {
+        // shortcut: fixed wait lets the frameless-to-framed restore finish before macOS animates into
+        // fullscreen (else the video surface keeps a stale size); upgrade to a size-settled check like `apply_when_windowed`
+        let delay = if from_pip {
+            PIP_EXIT_WAIT
+        } else {
+            Duration::ZERO
+        };
+        slint::Timer::single_shot(delay, move || {
             if let Some(w) = weak.upgrade() {
                 w.window().set_fullscreen(on);
             }
